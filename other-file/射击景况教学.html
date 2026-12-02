@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>卧姿有依托据枪 · 瞄准模拟教学（写实版）</title>
+<style>
+  :root{
+    --bg:#0b0d0c;
+    --panel:rgba(18,22,20,.86);
+    --panel-brd:rgba(120,140,128,.28);
+    --olive:#8fa06a;
+    --amber:#e0a23c;
+    --amber-d:#a9791f;
+    --ink:#d7ddd4;
+    --muted:#8b958b;
+    --line:rgba(150,165,150,.16);
+    --shadow:0 10px 40px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"SF Mono",Menlo,Consolas,"Microsoft YaHei",monospace;}
+  /* 独立分栏容器：竖屏上下 2:1、横屏左右 2:1，画面与菜单互不压盖 */
+  #app{display:flex;width:100vw;height:100vh;height:100dvh;overflow:hidden}
+  #stage{position:relative;overflow:hidden;min-width:0;min-height:0;background:var(--bg);flex:2}
+  #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+  #hud{
+    position:absolute;top:0;left:0;right:0;padding:12px 16px;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.9);z-index:5;
+  }
+  .hud-title{font-size:13px;letter-spacing:.12em;color:#c9d3c6}
+  .hud-title b{color:var(--amber);font-weight:700}
+  .hud-sub{font-size:10px;color:#9aa597;margin-top:4px;letter-spacing:.06em}
+  .hud-right{text-align:right;font-size:10px;color:#98a297;line-height:1.7}
+  .hud-right .warn{color:var(--amber)}
+
+  /* 画面右上角：精简瞄准检定（单击折叠/展开） */
+  #check-hud{position:absolute;top:12px;right:14px;z-index:8;width:138px;
+    background:rgba(12,16,13,.72);border:1px solid rgba(150,165,150,.35);border-radius:6px;
+    padding:7px 9px;cursor:pointer;user-select:none;-webkit-user-select:none;
+    touch-action:manipulation;backdrop-filter:blur(4px);transition:border-color .15s}
+  #check-hud:hover{border-color:var(--amber)}
+  #check-hud .ch-t{font-size:9px;color:var(--amber);letter-spacing:.08em;margin-bottom:5px;
+    display:flex;justify-content:space-between;align-items:center}
+  #check-hud .ch-t i{font-style:normal;color:#8b958b;font-size:9px}
+  #check-hud .ch-row{display:flex;justify-content:space-between;font-size:9px;color:#9aa597;margin-bottom:3px}
+  #check-hud .ch-row:last-child{margin-bottom:0}
+  #check-hud .ch-row .v{font-weight:600;font-size:10px;color:#d3dbd0}
+  #check-hud .ch-row .v.good{color:#9fd06a}
+  #check-hud .ch-row .v.bad{color:#e07b5c}
+  #check-hud.folded .ch-body{display:none}
+  #check-hud.folded .ch-t{margin-bottom:0}
+
+  /* 画面版权声明 */
+  #copyright{position:absolute;left:50%;bottom:calc(5px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);z-index:6;font-size:9px;color:rgba(214,222,210,.6);
+    letter-spacing:.06em;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+
+  /* 画面左侧、枪头手柄上方：视线焦点竖直连续滑杆（准星 ⇅ 靶牌） */
+  #focus-v{position:absolute;left:16px;bottom:calc(128px + env(safe-area-inset-bottom));z-index:9;
+    display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:none;
+    background:rgba(12,16,13,.70);border:1px solid rgba(150,165,150,.40);border-radius:14px;
+    padding:7px 6px;box-shadow:0 4px 16px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+  #focus-v .fv-cap{font-size:9px;letter-spacing:.08em;color:#c9963e;text-shadow:0 1px 4px #000}
+  #focus-v .fv-lab{font-size:8px;color:#8b958b;letter-spacing:.05em}
+  #focus-v input[type=range]{-webkit-appearance:none;appearance:none;writing-mode:vertical-lr;
+    direction:rtl;width:24px;height:104px;background:transparent;margin:0;cursor:pointer}
+  #focus-v input[type=range]::-webkit-slider-runnable-track{width:5px;border-radius:3px;
+    background:linear-gradient(180deg,#c9963e,#3f4a40);border:1px solid rgba(0,0,0,.5)}
+  #focus-v input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+    width:20px;height:14px;border-radius:7px;margin-left:-8px;
+    background:linear-gradient(180deg,#e6ad4a,#a9791f);border:1px solid rgba(255,205,130,.85);
+    box-shadow:0 2px 6px rgba(0,0,0,.6)}
+  #focus-v input[type=range]::-moz-range-track{width:5px;border-radius:3px;
+    background:linear-gradient(180deg,#c9963e,#3f4a40)}
+  #focus-v input[type=range]::-moz-range-thumb{width:20px;height:14px;border-radius:7px;
+    background:#c9963e;border:1px solid rgba(255,205,130,.85)}
+
+  /* 画面右侧：呼吸扰动开关（与菜单 checkbox 双向同步） */
+  #breath-float{position:absolute;right:14px;top:130px;z-index:9;
+    display:flex;align-items:center;gap:8px;padding:6px 10px;
+    background:rgba(12,16,13,.78);border:1px solid rgba(150,165,150,.42);
+    border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.5);
+    color:#b9c3b6;font-size:11px;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px);
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #breath-float .bf-track{position:relative;width:34px;height:18px;border-radius:10px;
+    background:#2b312b;border:1px solid rgba(150,165,150,.35);transition:background .18s}
+  #breath-float .bf-knob{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;
+    background:#9aa597;transition:transform .18s,background .18s}
+  #breath-float.on{border-color:rgba(224,162,60,.6);color:#e0a23c}
+  #breath-float.on .bf-track{background:rgba(224,162,60,.35);border-color:rgba(224,162,60,.7)}
+  #breath-float.on .bf-knob{transform:translateX(16px);background:#f0c368;box-shadow:0 0 6px rgba(224,162,60,.7)}
+
+  /* 使用说明弹窗 */
+  #help-modal{position:fixed;inset:0;z-index:31;background:rgba(4,6,5,.82);
+    display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+  #help-modal.show{display:flex}
+  #help-modal .box{position:relative;background:var(--panel);border:1px solid var(--panel-brd);
+    border-radius:12px;box-shadow:var(--shadow);padding:18px 20px;max-width:min(560px,92vw);
+    max-height:88vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#4a554b transparent}
+  #help-modal h2{margin:0 0 12px;font-size:14px;color:var(--amber);letter-spacing:.1em;font-weight:700}
+  #help-modal h3{margin:14px 0 5px;font-size:11px;color:#cbd5c7;letter-spacing:.06em}
+  #help-modal p,#help-modal li{font-size:10px;color:#aab3a8;line-height:1.75;margin:0}
+  #help-modal ul{margin:0;padding-left:16px}
+  #help-modal b{color:var(--amber);font-weight:600}
+  #help-modal .help-foot{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);
+    text-align:center;font-size:9px;letter-spacing:.08em;color:rgba(214,222,210,.62)}
+  #help-close{position:absolute;top:12px;right:14px;background:rgba(224,162,60,.10);
+    border:1px solid rgba(224,162,60,.38);color:var(--amber);border-radius:14px;
+    padding:4px 10px;font-size:11px;cursor:pointer;font-family:inherit}
+
+  #panel{
+    flex:1;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    background:var(--panel);border:1px solid var(--panel-brd);
+    box-shadow:var(--shadow);backdrop-filter:blur(10px);
+    scrollbar-width:thin;scrollbar-color:#4a554b transparent;
+  }
+  #panel::-webkit-scrollbar{width:6px}
+  #panel::-webkit-scrollbar-thumb{background:#4a554b;border-radius:3px}
+  .p-head{
+    padding:13px 15px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .p-head h1{margin:0;font-size:12px;letter-spacing:.14em;color:#c6d0c2;font-weight:600}
+  .badge{font-size:9px;color:var(--olive);border:1px solid rgba(143,160,106,.4);
+    padding:2px 6px;border-radius:3px;letter-spacing:.06em}
+  .sec{padding:13px 15px;border-bottom:1px solid var(--line)}
+  .sec:last-child{border-bottom:none}
+  .sec-t{font-size:11px;color:#b9c3b6;letter-spacing:.08em;margin-bottom:4px;
+    display:flex;align-items:center;gap:7px}
+  .sec-t::before{content:"";width:6px;height:6px;background:var(--amber);border-radius:1px;
+    box-shadow:0 0 8px rgba(224,162,60,.6)}
+  .sec-t .tag{margin-left:auto;font-size:9px;color:var(--muted);letter-spacing:0}
+  .sec-d{font-size:9px;color:#7c867c;margin-bottom:10px;line-height:1.5}
+
+  .dpad-wrap{display:flex;align-items:center;gap:14px}
+  .dpad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,30px);gap:3px;flex:0 0 auto}
+  .dpad button{
+    background:linear-gradient(180deg,#2b312c,#1c211d);color:#cbd3c8;
+    border:1px solid rgba(150,165,150,.22);border-radius:5px;font-size:13px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:background .1s,transform .05s,border-color .1s;user-select:none;touch-action:none;
+  }
+  .dpad button:hover{border-color:var(--amber);color:var(--amber)}
+  .dpad button:active,.dpad button.on{background:var(--amber-d);color:#1a1408;transform:scale(.94);
+    border-color:var(--amber)}
+  .dpad .b-u{grid-column:2;grid-row:1}
+  .dpad .b-l{grid-column:1;grid-row:2}
+  .dpad .b-c{grid-column:2;grid-row:2;background:rgba(10,13,11,.7);border-style:dashed;color:#7f8a7e;font-size:9px}
+  .dpad .b-r{grid-column:3;grid-row:2}
+  .dpad .b-d{grid-column:2;grid-row:3}
+  .readout{flex:1;min-width:0}
+  .ro-row{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);
+    margin-bottom:6px;align-items:center}
+  .ro-row b{color:var(--amber);font-weight:600;font-size:11px}
+  .mini-reset{display:block;width:100%;margin-top:6px;padding:5px;background:transparent;
+    border:1px solid var(--line);border-radius:4px;color:#9aa597;font-size:10px;cursor:pointer;
+    font-family:inherit;transition:all .12s}
+  .mini-reset:hover{border-color:var(--olive);color:var(--olive)}
+
+  .slider-box{margin-top:2px}
+  .slabel{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:7px}
+  .slabel b{color:#d3dbd0;font-weight:600}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;
+    background:linear-gradient(90deg,var(--amber-d),#3a4239);outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--amber);border:2px solid #1a1408;box-shadow:0 0 0 1px var(--amber),0 2px 6px rgba(0,0,0,.6);cursor:grab}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--amber);
+    border:2px solid #1a1408;cursor:grab}
+  .ticks{display:flex;justify-content:space-between;font-size:9px;color:#727c72;margin-top:5px}
+
+  .sw-row{display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--muted);cursor:pointer;user-select:none}
+  .sw-row input{display:none}
+  .sw{width:38px;height:20px;border-radius:10px;background:#2b312c;border:1px solid var(--panel-brd);
+    position:relative;transition:background .2s,border-color .2s;flex:0 0 auto}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+    background:#8b958b;transition:left .2s,background .2s}
+  .sw-row input:checked + .sw{background:var(--amber-d);border-color:var(--amber)}
+  .sw-row input:checked + .sw::after{left:20px;background:var(--amber);box-shadow:0 0 8px rgba(224,162,60,.6)}
+
+  .p-foot{padding:12px 15px;text-align:center;font-size:9px;letter-spacing:.06em;
+    color:#6f7a6f;border-top:1px solid var(--line)}
+  .fire-btn{width:100%;padding:10px;background:linear-gradient(180deg,#c25a3a,#9c4128);
+    border:1px solid #d9704f;border-radius:6px;color:#fff;font-size:12px;font-weight:700;
+    letter-spacing:.2em;cursor:pointer;font-family:inherit;transition:all .1s;box-shadow:0 4px 14px rgba(194,90,58,.25)}
+  .fire-btn:active{transform:translateY(1px);filter:brightness(1.12)}
+  .hint-line{font-size:9px;color:#7d877d;line-height:1.6;margin-top:9px}
+
+  #flash{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0;transition:opacity .25s;
+    display:flex;align-items:center;justify-content:center}
+  #flash.show{opacity:1}
+  #flash .hit{background:rgba(8,10,9,.92);border:1px solid var(--amber);border-radius:10px;
+    padding:18px 30px;text-align:center;box-shadow:0 10px 50px rgba(0,0,0,.7);min-width:230px}
+  #flash .hit .big{font-size:34px;font-weight:800;color:var(--amber);letter-spacing:.05em}
+  #flash .hit .big.miss{color:#e07b5c}
+  #flash .hit .sm{font-size:11px;color:#b9c3b6;margin-top:8px;letter-spacing:.05em;line-height:1.7}
+
+  /* 左上角：靶牌弹着缩略图（点击放大） */
+  #thumb{position:absolute;left:12px;top:54px;z-index:7;width:110px;height:122px;
+    border:1px solid rgba(224,162,60,.42);border-radius:7px;background:rgba(10,14,11,.62);
+    box-shadow:0 4px 18px rgba(0,0,0,.5);cursor:pointer;overflow:hidden;touch-action:manipulation;
+    transition:border-color .15s,transform .1s}
+  #thumb:hover{border-color:var(--amber)}
+  #thumb:active{transform:scale(.97)}
+  #thumb canvas{display:block;width:100%;height:100%}
+  #thumb .th-cap{position:absolute;left:0;right:0;bottom:0;padding:2px 0;text-align:center;
+    font-size:9px;letter-spacing:.04em;color:#d6ded2;background:rgba(6,9,7,.72);pointer-events:none}
+
+  /* 收起后画面上的控制入口：置于右上角检定面板【下方】，避免压盖检定读数 */
+  #toggle{position:absolute;top:88px;right:14px;z-index:9;display:none;
+    background:var(--panel);border:1px solid var(--panel-brd);color:var(--amber);
+    border-radius:6px;padding:8px 12px;font-size:11px;cursor:pointer;font-family:inherit}
+  /* 收起态：菜单完全隐藏，画面铺满整个容器 */
+  #app.collapsed #panel{display:none}
+  #app.collapsed #stage{flex:1}
+  #app.collapsed #toggle{display:block}
+
+  #panel-close{display:inline-flex;align-items:center;gap:5px;background:rgba(224,162,60,.10);
+    border:1px solid rgba(224,162,60,.38);color:var(--amber);border-radius:14px;
+    padding:5px 11px;font-size:10px;font-family:inherit;cursor:pointer}
+  /* 右下角常驻操作组：击发 + 清除弹孔（展开/收起态都显示） */
+  #float-actions{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));
+    z-index:9;display:flex;align-items:flex-end;gap:10px}
+  #clear-float{width:54px;height:54px;border-radius:50%;background:rgba(18,22,20,.92);
+    border:1px solid rgba(150,165,150,.45);color:#b9c3b6;font-size:11px;font-weight:600;
+    font-family:inherit;box-shadow:0 4px 16px rgba(0,0,0,.5);touch-action:manipulation}
+  #clear-float:active{transform:scale(.93);filter:brightness(1.2)}
+  #fire-float{width:66px;height:66px;border-radius:50%;
+    background:radial-gradient(circle at 38% 32%,#d96e4a,#963a22);
+    border:2px solid rgba(255,175,130,.72);color:#fff;font-size:14px;font-weight:800;
+    font-family:inherit;letter-spacing:.06em;box-shadow:0 6px 24px rgba(180,70,40,.5);touch-action:manipulation}
+  #fire-float:active{transform:scale(.93);filter:brightness(1.12)}
+
+  /* ---- 画面 360° 手柄：枪头(准星)在左下角 / 枪尾(觇孔)在击发按钮正上方 ---- */
+  .joy{position:absolute;z-index:10;display:flex;flex-direction:column;align-items:center;gap:2px;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #joy-rear{right:14px;bottom:calc(94px + env(safe-area-inset-bottom))}
+  #joy-front{left:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  .joy-base{width:88px;height:88px;border-radius:50%;position:relative;cursor:grab;
+    background:radial-gradient(circle at 50% 38%,rgba(44,52,46,.94),rgba(12,16,13,.96));
+    border:1px solid rgba(150,165,150,.5);
+    box-shadow:0 4px 18px rgba(0,0,0,.6),inset 0 0 14px rgba(0,0,0,.55)}
+  .joy-base.drag{cursor:grabbing;border-color:var(--amber)}
+  .joy-base::before,.joy-base::after{content:"";position:absolute;background:rgba(160,175,160,.22)}
+  .joy-base::before{left:50%;top:14%;bottom:14%;width:1px;transform:translateX(-.5px)}
+  .joy-base::after{top:50%;left:14%;right:14%;height:1px;transform:translateY(-.5px)}
+  .joy-knob{position:absolute;left:50%;top:50%;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 38% 32%,#e6ad4a,#a9791f);
+    border:1px solid rgba(255,205,130,.8);box-shadow:0 2px 9px rgba(0,0,0,.65)}
+  .joy-cap{font-size:9px;color:#cdd6c9;letter-spacing:.08em;text-shadow:0 1px 4px #000}
+
+  /* 弹着放大视图 */
+  #modal{position:fixed;inset:0;z-index:30;background:rgba(4,6,5,.8);
+    display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+  #modal.show{display:flex}
+  #modal .box{position:relative;background:var(--panel);border:1px solid var(--panel-brd);border-radius:12px;
+    padding:16px 18px;box-shadow:var(--shadow);text-align:center;max-width:94vw;max-height:94vh;overflow:auto}
+  #modal .box h2{margin:0 0 12px;font-size:13px;color:#c6d0c2;letter-spacing:.1em;font-weight:600}
+  #modal canvas{display:block;margin:0 auto;border-radius:5px;background:#e9e6db}
+  #modal .foot{font-size:10px;color:var(--muted);margin-top:12px;line-height:1.7}
+  #modal-close{position:absolute;top:10px;right:12px;background:transparent;border:1px solid var(--line);
+    border-radius:14px;color:var(--amber);padding:4px 10px;font-size:11px;cursor:pointer;font-family:inherit}
+
+  /* 竖屏：画面在上、菜单在下，2:1，互不压盖 */
+  @media (orientation:portrait){
+    #app{flex-direction:column}
+    #stage{flex:2}
+    #panel{flex:1;border-left:none;border-right:none;border-bottom:none;
+      border-top:1px solid var(--panel-brd);border-radius:12px 12px 0 0;
+      padding-bottom:env(safe-area-inset-bottom)}
+    .hud-right,.hud-sub{display:none}
+    .hud-title{font-size:11px;max-width:calc(100vw - 40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #thumb{width:92px;height:104px;left:10px;top:46px}
+  }
+  /* 横屏：画面在左、菜单在右，2:1 */
+  @media (orientation:landscape){
+    #app{flex-direction:row}
+    #stage{flex:2}
+    #panel{flex:1;border-top:none;border-bottom:none;border-left:1px solid var(--panel-brd);border-radius:0}
+    #thumb{width:104px;height:116px}
+  }
+  /* 矮横屏视口（含大部分手机横屏，其可视高度仅约 320–430px）：
+     不依赖 pointer:coarse（部分浏览器内核不匹配），改用视口高度判定，确保真机命中。
+     左侧自上而下：缩略图→焦点滑杆→枪头手柄；右侧：检定→菜单入口→呼吸→枪尾→击发。
+     焦点滑杆改用 top 定位（不再用 bottom 反向推算），从根本上避免向上侵入缩略图。 */
+  @media (orientation:landscape) and (max-height:560px){
+    .hud-sub,.hud-right{display:none}
+    .hud-title{font-size:11px}
+    #thumb{width:60px;height:66px;top:6px;left:8px}
+    #focus-v{left:8px;top:78px;bottom:auto;padding:4px;gap:1px}
+    #focus-v input[type=range]{height:42px}
+    #focus-v .fv-cap,#focus-v .fv-lab{font-size:8px}
+    #joy-front{left:8px;bottom:calc(6px + env(safe-area-inset-bottom))}
+    #joy-front .joy-base{width:64px;height:64px}
+    #check-hud{top:6px;right:8px;width:118px}
+    #toggle{top:74px;right:8px}
+    #breath-float{top:110px;right:8px;padding:4px 7px}
+    #joy-rear{right:8px;bottom:calc(78px + env(safe-area-inset-bottom))}
+    #joy-rear .joy-base{width:64px;height:64px}
+    #float-actions{right:8px;bottom:calc(6px + env(safe-area-inset-bottom));gap:6px}
+    #clear-float{width:44px;height:44px;font-size:10px}
+    #fire-float{width:54px;height:54px;font-size:12px}
+  }
+  /* 触屏设备：控件加大 */
+  @media (pointer:coarse){
+    .dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:4px}
+    .dpad button{font-size:16px;border-radius:7px}
+    .dpad .b-c{font-size:10px}
+    .ro-row{font-size:11px;margin-bottom:8px}
+    .ro-row b{font-size:12px}
+    .mini-reset{padding:8px;font-size:11px}
+    .fire-btn{padding:13px;font-size:14px;border-radius:8px}
+    input[type=range]{height:8px}
+    input[type=range]::-webkit-slider-thumb{width:22px;height:22px}
+    .sw{width:44px;height:24px}
+    .sw::after{width:18px;height:18px}
+    .sw-row input:checked + .sw::after{left:22px}
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+<div id="stage">
+  <canvas id="scene"></canvas>
+
+<div id="hud">
+  <div>
+    <div class="hud-title"><b>卧姿有依托据枪</b> · 瞄准模拟</div>
+    <div class="hud-sub">100m 胸环靶 · 环形护圈准心 · 刚体联动</div>
+  </div>
+</div>
+
+  <!-- 右上角精简检定（觇孔准星重合度 + 弹道靶心偏差），单击标题折叠/展开 -->
+  <div id="check-hud" title="单击折叠或展开检定读数">
+    <div class="ch-t"><span>瞄准检定</span><i id="ch-fold">▾</i></div>
+    <div class="ch-body">
+      <div class="ch-row"><span>觇孔↔准星</span><b class="v" id="st-align">--</b></div>
+      <div class="ch-row"><span>弹道靶心</span><b class="v" id="st-target">--</b></div>
+    </div>
+  </div>
+
+  <div id="thumb" title="点击查看弹着分布"><canvas id="thumb-cv"></canvas><div class="th-cap">点击放大</div></div>
+  <button id="toggle">控制面板 ▾</button>
+  <div id="float-actions">
+    <button id="clear-float" title="清除弹孔">清 除</button>
+    <button id="fire-float" title="击发">击 发</button>
+  </div>
+  <!-- 击发按钮正上方：枪尾手柄（360°移动觇孔，灵敏度较低） -->
+  <div class="joy" id="joy-rear" title="拖动：360°移动枪尾/觇孔，双击归零">
+    <div class="joy-base"><div class="joy-knob"></div></div>
+    <div class="joy-cap">枪尾</div>
+  </div>
+  <!-- 画面最左下角：枪头手柄（360°移动准星） -->
+  <div class="joy" id="joy-front" title="拖动：360°移动枪头/准星，双击归零">
+    <div class="joy-base"><div class="joy-knob"></div></div>
+    <div class="joy-cap">枪头</div>
+  </div>
+  <!-- 左侧、枪头手柄上方：视线焦点竖直连续滑杆（与菜单焦点滑块双向同步） -->
+  <div id="focus-v" title="上下滑动：连续调节视线焦点">
+    <div class="fv-cap">焦点</div>
+    <div class="fv-lab">靶牌</div>
+    <input type="range" id="focus-v-range" min="0" max="100" value="50" orient="vertical">
+    <div class="fv-lab">准星</div>
+  </div>
+  <!-- 画面右侧：呼吸扰动开关 -->
+  <button id="breath-float" title="开启/关闭呼吸扰动（幅度默认15%，可在菜单调节）">
+    <span>呼吸</span><span class="bf-track"><span class="bf-knob"></span></span>
+  </button>
+  <div id="copyright">© 2026-柳枝一🔥ZSY</div>
+</div><!-- /stage -->
+
+<aside id="panel">
+  <div class="p-head">
+    <h1>瞄准控制系统</h1>
+    <span style="display:flex;align-items:center;gap:8px">
+      <span class="badge">SIM / 04</span>
+      <button id="panel-close">✕ 收起</button>
+    </span>
+  </div>
+
+  <!-- 顺序：焦距 → 觇孔 → 呼吸 → 眼距 → 其他 -->
+  <div class="sec">
+    <div class="sec-t">视线焦点切换 <span class="tag">FOCUS</span></div>
+    <div class="slider-box">
+      <div class="slabel"><span>聚焦对象</span><b id="ro-focus">准星</b></div>
+      <input type="range" id="focus" min="0" max="100" value="50">
+      <div class="ticks"><span>准星清晰</span><span>中间</span><span>靶牌清晰</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">觇孔档位 <span class="tag">APERTURE</span></div>
+    <div class="sec-d">只改变中央孔洞直径，外框固定不动：档位越高孔越大、适用射距越远。5 档最大，对应 500 米。数字滚轮已固定在画面觇孔金属片上（与觇孔刚体联动），可在<b style="color:#e0a23c">滚轮上向右拨增档、向左拨减档</b>（也可点击滚轮右/左半区），与滑块同步。</div>
+    <div class="slider-box">
+      <div class="slabel"><span>档位 / 射距</span><b id="ro-gear">3 档 · 300 m</b></div>
+      <input type="range" id="apertureGear" min="1" max="5" value="3">
+      <div class="ticks"><span>1档(100m)</span><span>3档</span><span>5档(500m)</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">呼吸扰动 <span class="tag">BREATH</span></div>
+    <div class="sec-d">模拟据枪呼吸造成的枪身缓慢起伏。晃动会同时带动准星与觇孔，击发瞬间的晃动直接影响弹着点。</div>
+    <label class="sw-row"><span>开启呼吸扰动</span><input type="checkbox" id="breath"><span class="sw"></span></label>
+    <div class="slabel" style="margin-top:10px"><span>呼吸幅度</span><b id="ro-breath">关闭 · 15%</b></div>
+    <input type="range" id="breathAmp" min="10" max="50" value="15" style="margin-top:6px">
+    <div class="ticks"><span>轻微</span><span>明显</span></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">眼睛距觇孔距离 <span class="tag">EYE RELIEF</span></div>
+    <div class="sec-d">相机(眼睛)沿光轴前后移动：因近大远小，贴近时觇孔孔变大、视野变宽、孔内准星与护圈显得更小；远离时孔变小、视野收窄。靶牌在100m外几乎不变。枪靶世界位置与弹着不变。<b style="color:#e0a23c">手机端可在画面上双指张开/捏合直接调节</b>。</div>
+    <div class="slider-box">
+      <div class="slabel"><span>当前眼位</span><b id="ro-eye">80 mm · 适中</b></div>
+      <input type="range" id="eye" min="0" max="100" value="48">
+      <div class="ticks"><span>贴近(25mm)</span><span>适中</span><span>远离(140mm)</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">移动枪头（准星） <span class="tag">MUZZLE</span></div>
+    <div class="sec-d">移动整支枪的前端：枪头与准星大幅移动，枪身转动、觇孔随之联动。可用下方 D-pad（单击 ±1）或画面左下角「枪头」手柄，双击手柄归零复位</div>
+    <div class="dpad-wrap">
+      <div class="dpad" data-ctrl="front">
+        <button class="b-u" data-dir="u">▲</button>
+        <button class="b-l" data-dir="l">◀</button>
+        <div class="b-c">准星</div>
+        <button class="b-r" data-dir="r">▶</button>
+        <button class="b-d" data-dir="d">▼</button>
+      </div>
+      <div class="readout">
+        <div class="ro-row"><span>水平</span><b id="ro-fx">+0</b></div>
+        <div class="ro-row"><span>高低</span><b id="ro-fy">+0</b></div>
+        <button class="mini-reset" data-reset="front">归 零</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">移动枪尾（觇孔） <span class="tag">BREECH</span></div>
+    <div class="sec-d">移动整支枪的后端：觇孔大幅移动，枪身转动、准星随之联动（刚体）。可用下方 D-pad（单击 ±1）或画面击发按钮上方「枪尾」手柄，双击手柄归零复位</div>
+    <div class="dpad-wrap">
+      <div class="dpad" data-ctrl="rear">
+        <button class="b-u" data-dir="u">▲</button>
+        <button class="b-l" data-dir="l">◀</button>
+        <div class="b-c">觇孔</div>
+        <button class="b-r" data-dir="r">▶</button>
+        <button class="b-d" data-dir="d">▼</button>
+      </div>
+      <div class="readout">
+        <div class="ro-row"><span>水平</span><b id="ro-rx">±0</b></div>
+        <div class="ro-row"><span>高低</span><b id="ro-ry">±0</b></div>
+        <button class="mini-reset" data-reset="rear">归 零</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">背景光线 <span class="tag">AMBIENT LIGHT</span></div>
+    <div class="sec-d">调节靶场环境（射击背景）明暗：光线越暗，四野越幽暗，越贴近黄昏/阴天实景</div>
+    <div class="slider-box">
+      <div class="slabel"><span>环境亮度</span><b id="ro-light">明亮</b></div>
+      <input type="range" id="light" min="0" max="100" value="72">
+      <div class="ticks"><span>昏暗</span><span>适中</span><span>明亮</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">使用说明 <span class="tag">HELP</span></div>
+    <button class="mini-reset" id="help-open" style="color:#e0a23c;border-color:rgba(224,162,60,.4)">📖 查看完整使用说明</button>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">击发与说明 <span class="tag">FIRE / INFO</span></div>
+    <button class="fire-btn" id="fire">击 发</button>
+    <button class="mini-reset" id="clear-holes" style="margin-top:8px">清除弹孔</button>
+    <div class="hint-line">弹着取决于枪管轴线（觇孔→准星连线），并非准星所指；正确景况为准星压 10 环下约 1/3，归零后弹着正中靶心。眼距按近大远小改变孔内画面，只改变第一人称看到的画面、枪靶世界位置不变，故不影响弹着；枪头/枪尾移动与呼吸扰动才会改变弹着。检定读数已移至画面右上角（可单击折叠）。</div>
+  </div>
+  <div class="p-foot">© 2026-柳枝一🔥ZSY</div>
+</aside>
+</div>
+
+<div id="modal"><div class="box">
+  <button id="modal-close">✕ 关闭</button>
+  <h2>靶牌弹着分布</h2>
+  <canvas id="big-cv" width="360" height="404"></canvas>
+  <div class="foot" id="modal-foot"></div>
+</div></div>
+
+<div id="help-modal"><div class="box">
+  <button id="help-close">✕ 关闭</button>
+  <h2>使用说明</h2>
+  <h3>一、这是什么</h3>
+  <p>第一人称卧姿有依托据枪瞄准教学：100m 胸环靶，带护圈准星与翻转觇孔。枪身、准星、觇孔是<b>同一刚体</b>，枪靶在 3D 世界中的相对位置固定；所有眼睛控件只改变你「看到的画面」，不改变枪靶位置与弹着。</p>
+  <h3>二、正确瞄准景况</h3>
+  <p>三点一线时，把<b>准星压在 10 环下沿约 1/3</b>（低瞄）；由于 100m 归零，这样击发反而正中靶心。弹沿<b>觇孔中心→准星尖</b>连线外推撞靶，所以「准星指哪」不等于「弹孔落哪」——平正误差、枪头/枪尾偏移与呼吸晃动都会让弹着偏离。</p>
+  <h3>三、控件分工</h3>
+  <ul>
+    <li><b>枪头手柄</b>（画面左下）／菜单准星 D-pad：360° 移动枪的前端，觇孔刚体联动。</li>
+    <li><b>枪尾手柄</b>（击发按钮上方）／菜单觇孔 D-pad：360° 移动枪的后端，准星刚体联动。双击手柄或点「归零」复位。</li>
+    <li><b>眼距滑块</b>／手机双指开合：相机沿光轴前后移动。贴近时觇孔孔变大、视野变宽、孔内准星显得更小；远离时相反。靶牌在 100m 外几乎不变，弹着不受影响。</li>
+    <li><b>视线焦点</b>（画面左侧竖直滑杆／菜单滑块）：连续滑动切换清晰对象——从准星到靶牌，其余部分按景深虚化。</li>
+    <li><b>觇孔档位</b>：1–5 档只改变中央孔径、外框固定，5 档对应 500m。档位滚轮固定在画面觇孔金属片上、随觇孔刚体联动，<b>向右拨增档、向左拨减档</b>（也可点击滚轮右/左半区），与菜单滑块同步。</li>
+    <li><b>背景光线 / 呼吸扰动</b>：调节靶场明暗；画面右侧的<b>呼吸开关</b>或菜单复选框可启停呼吸，幅度默认 15%（菜单可调），击发瞬间晃动直接影响弹着。</li>
+  </ul>
+  <h3>四、计分与检定</h3>
+  <p>仅命中<b>绿色人形区域</b>计成绩，白色背景为脱靶。主画面不显示弹孔，弹着请看<b>左上角缩略图</b>（点击可放大）。画面右上角的<b>瞄准检定</b>显示准星↔觇孔重合度与弹道靶心偏差，单击可折叠。归零后稳定落在十环。</p>
+  <div class="help-foot">© 2026-柳枝一🔥ZSY</div>
+</div></div>
+
+<div id="flash"><div class="hit"><div class="big" id="flash-big">10 环</div><div class="sm" id="flash-sm">命中靶心</div></div></div>
+
+<script>
+(()=>{
+"use strict";
+
+const cv = document.getElementById('scene');
+let ctx = cv.getContext('2d', {alpha:false});   // 可在主画布/离屏缓存间切换
+
+/* ==================== 状态 ==================== */
+const S = {
+  front:{x:0,y:0},   // 枪头主控量（移动整枪前端/枪口指向，枪尾随刚体联动）
+  rear:{x:0,y:0},    // 枪尾主控量（移动整枪后端/照门，枪头随刚体联动）
+  gaze:{x:0,y:0},    // 人眼第一视角观察方向（头部上下左右）；只平移靶场画面，枪身与弹着均不受影响
+  eye:48,            // 0(近) - 100(远)：人眼沿光轴到觇孔的距离（移动的是观察眼位，不是枪上零件）
+  apertureGear:3,    // 觇孔档位 1-5：孔径随档位增大，5档(最大)对应 500m
+  focus:50,          // 0(聚焦准星) - 100(聚焦靶牌)：默认居中(过渡)
+  light:72,          // 0(昏暗) - 100(强光)：控制靶场背景光线
+  breath:false,      // 呼吸扰动开关
+  breathAmp:15,      // 呼吸幅度 10-50（默认 15%，整体较小）
+  step:1,            // D-pad 单次单击改变量
+};
+const MAX_OFFSET = 165;
+const COUPLE = 0.42;          // 刚体联动系数
+const RANGE = 100;            // 靶距 m
+
+/* ---- 视角与靶牌定标（100m 真实视角） ----
+   胸环靶约 0.55m 宽，在 100m 处张角 ≈ 0.315° ≈ 18.9 MOA。
+   画面水平 FOV 取 3.2°（接近瞄准时中央凹有效辨认视野），靶牌宽约占画面 10%。
+   由此反推像素↔角度系数，使靶牌绘制尺寸与真实视角一致。 */
+const FOV_DEG = 3.2;                                  // 画面水平视场角
+const RAD_PER_PX = (FOV_DEG*Math.PI/180) / 1280;      // 以 1280px 宽为基准的角度/像素
+const METERS_PER_PX = RAD_PER_PX * RANGE;             // 100m 处 1px 对应的实际米数
+const TARGET_W_M = 0.55;                              // 胸环靶实际宽度 m
+const impacts = [];           // 弹孔 {x,y,ring}
+let gearTap = {x:0,y:0,hw:0,hh:0};  // 照门档位滚轮在屏幕上的命中区（每帧渲染时更新，供左右拨动切换档位）
+
+/* ---- 呼吸扰动：正弦叠加轻微谐波，周期约 4s，垂直为主 ---- */
+let breathT = 0;                                      // 呼吸相位累计（秒）
+function breathOffset(){
+  if(!S.breath) return {x:0,y:0};
+  const amp=S.breathAmp/100;
+  const ph=breathT*2*Math.PI/4.0;                      // 4 秒一个周期
+  // 垂直：主呼吸 + 轻微心跳谐波；水平：幅度约为垂直的 35%
+  const vy=(Math.sin(ph)+0.22*Math.sin(ph*2.7+0.5));
+  const vx=0.35*(Math.sin(ph*0.93+1.1)+0.15*Math.sin(ph*2.1));
+  const span=clamp(Math.min(W,H)*0.030,14,34)*amp;    // 屏幕晃动幅度 px
+  return {x:vx*span*0.9, y:vy*span};
+}
+
+let W=0,H=0,DPR=1,cx=0,cy=0;
+let needRender = true;
+let rafPending = false;
+let greenPath = null;
+let gGeom = null;
+let grainPattern = null;      // 胶片颗粒纹理（离屏缓存，避免逐帧闪烁）
+
+/* 离屏缓存：静态靶场层 + 影视后期层，避免每帧重绘上千图元（性能优化核心） */
+const rangeCv=document.createElement('canvas');
+const rangeCtx=rangeCv.getContext('2d',{alpha:false});
+const blurCv=document.createElement('canvas');            // 模糊后的靶场（按焦点缓存）
+const blurCtx=blurCv.getContext('2d',{alpha:false});
+const gradeCv=document.createElement('canvas');
+const gradeCtx=gradeCv.getContext('2d');
+const maskCv=document.createElement('canvas');              // 觇孔遮罩+照门（CSS分辨率动态层）
+const maskCtx=maskCv.getContext('2d');
+const sightCv=document.createElement('canvas');           // 准星缓存：含景深模糊，位置由 drawImage 平移
+const sightCtx=sightCv.getContext('2d');
+let rangeDirty=true, gradeDirty=true, blurDirty=true, lastBlur=-1;
+let sightDirty=true, lastFrontBlur=-1, lastRingR=-1, sightPad=0, sightBaseR=0;
+
+/* ==================== 工具 ==================== */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const fmt=(v)=>(v>0?'+':v<0?'-':'±')+Math.abs(Math.round(v));
+// 背景光线系数：0(昏暗) → 1(标准) → 1.25(强光提亮)，驱动靶场曝光、觇孔遮罩浓度与暗角
+const lightF=()=>lerp(0.30,1.25,S.light/100);
+// 确定性伪随机：用于固定纹理，避免每帧重绘时噪点跳动
+function det(n){ const s=Math.sin(n*127.1+311.7)*43758.5453; return s-Math.floor(s); }
+function gaussian(){
+  let u=0,v=0;
+  while(u===0)u=Math.random();
+  while(v===0)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+// 胶片颗粒：一次性生成低透明度噪点pattern
+function initGrain(){
+  const gc=document.createElement('canvas');
+  gc.width=gc.height=160;
+  const g=gc.getContext('2d');
+  const img=g.createImageData(160,160);
+  for(let i=0;i<img.data.length;i+=4){
+    const v=Math.floor(det(i*0.37)*255);
+    img.data[i]=img.data[i+1]=img.data[i+2]=v;
+    img.data[i+3]=20;
+  }
+  g.putImageData(img,0,0);
+  grainPattern=ctx.createPattern(gc,'repeat');
+}
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  const rect=cv.getBoundingClientRect();
+  W = Math.max(1,Math.round(rect.width)); H = Math.max(1,Math.round(rect.height));
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  // 显示尺寸由 CSS(inset:0;width:100%;height:100%) 跟随 stage，勿写死像素，否则分栏变化后坐标系错位
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  cx=W/2; cy=H/2;
+  // 离屏层按 CSS 像素建立（模糊/颗粒为柔和效果，放大到高分屏视觉无损，面积减少约4倍提速）
+  rangeCv.width=W; rangeCv.height=H;
+  rangeCtx.setTransform(1,0,0,1,0,0);
+  blurCv.width=W; blurCv.height=H;
+  blurCtx.setTransform(1,0,0,1,0,0);
+  gradeCv.width=W; gradeCv.height=H;
+  gradeCtx.setTransform(1,0,0,1,0,0);
+  maskCv.width=W; maskCv.height=H;
+  maskCtx.setTransform(1,0,0,1,0,0);
+  // 准星缓存画布：以护圈中心为原点，四周留出模糊溢出边距
+  // 护圈半径严格按画面短边等比（不设 clamp 下限），确保横竖屏下与觇孔孔径的比例完全一致
+  sightBaseR=Math.min(W,H)*0.038;        // 准星尺寸固定，随画面整体视点缩放
+  sightPad=Math.ceil(sightBaseR*2.2+40);
+  sightCv.width=sightPad*2; sightCv.height=sightPad*2;
+  sightCtx.setTransform(1,0,0,1,0,0);
+  sightDirty=true; lastFrontBlur=-1;
+  rangeDirty=true; gradeDirty=true; blurDirty=true; lastBlur=-1;
+  needRender=true;
+}
+window.addEventListener('resize', ()=>{ resize(); schedule(); updateThumbs(); }, {passive:true});
+window.addEventListener('orientationchange', ()=>{ setTimeout(()=>{resize();schedule();updateThumbs();},120); }, {passive:true});
+
+function schedule(){
+  needRender=true;
+  if(!rafPending){ rafPending=true; requestAnimationFrame(()=>{ rafPending=false; frame(); }); }
+}
+function frame(){ if(needRender){needRender=false;render();} }
+
+/* 枪体双向刚体联动：移动枪头(front)时枪尾随动，移动枪尾(rear)时枪头随动，枪身始终为同一刚体。
+   注意：eye/gaze 移动的是第一人称相机（眼睛），不改变枪靶在世界中的坐标，也不改变弹道。 */
+function frontPos(){ return { x:S.front.x + S.rear.x*COUPLE,  y:S.front.y + S.rear.y*COUPLE }; }
+function rearPos(){  return { x:S.rear.x  + S.front.x*COUPLE, y:S.rear.y  + S.front.y*COUPLE }; }
+
+/* ==================== 第一人称针孔相机模型（真实 3D 透视） ====================
+   世界中：枪（准星↔觇孔，刚体）与靶牌坐标固定不变；画面 = 眼睛(相机)对世界的透视投影。
+   针孔投影基本规律：屏幕上物体的尺寸 ∝ 1/物体到眼睛的深度；相机横移时物体位移 ∝ 1/深度。
+   于是同一视点变化，各深度层的表现截然不同（这才是"近大远小"）：
+     · 靶牌 100m   → 深度极大，尺寸/位移变化 ≈ 0（背景几乎不动）
+     · 准星 0.6m   → 中等变化（含护圈）
+     · 觇孔 几厘米 → 变化最大：贴近时孔变大、视野变宽、孔内准星相对变小；远离反之
+   两种控件都只改变"看到的画面"，枪靶世界坐标与弹道判定完全不变。 */
+const EYE_MM_NEAR=25, EYE_MM_FAR=140;
+const REAR_BASE_MM=lerp(EYE_MM_NEAR,EYE_MM_FAR,0.48); // 基准眼距(默认滑块处)：各层尺度=1
+const REAR_TO_FRONT_MM=600;    // 觇孔→准星的枪上距离（固定刚体），mm
+const TARGET_DIST_MM=100000;   // 靶距 100m，mm
+function eyeDistMM(){ return lerp(EYE_MM_NEAR, EYE_MM_FAR, S.eye/100); }
+// 各层到眼睛的深度(mm) 与 相对基准的透视缩放 Z0/Z
+function depthRear(){ return eyeDistMM(); }
+function depthFront(){ return eyeDistMM()+REAR_TO_FRONT_MM; }
+function scaleRear(){ return REAR_BASE_MM/depthRear(); }                       // 觇孔层：变化最大
+function scaleFront(){ return (REAR_BASE_MM+REAR_TO_FRONT_MM)/depthFront(); }  // 准星/枪身层：中等
+
+/* 照门翻转片与底座是枪身上的固定零件：尺寸只取决于画面基准 short-side，
+   与孔径档位、人眼位置均无关。 */
+function flapSize(minD){ return minD*0.34; }               // 翻转片固定宽度（外框基准）
+
+/* 觇孔档位 1-5：只改变中央孔洞直径，外框固定不变。5档(最大)对应 500m。 */
+const GEAR_RANGE=100;                       // 每档对应射距 100m，5档=500m
+function gearMul(){ return Math.pow(1.18, S.apertureGear-3); }
+function gearMeters(){ return S.apertureGear*GEAR_RANGE; }
+// 孔径只由档位决定（3档≈短边5.5%），与眼距无关。
+function apertureR(minD){
+  return clamp(minD*0.055*gearMul(), minD*0.028, minD*0.095);
+}
+
+/* 相机横/竖向平移 = 第一人称"看到的画面"移动。
+   ★枪身、准星、觇孔在世界里是【同一个刚体】：三者必须同向、同量平移，
+     彼此相对位置与"准星位于觇孔孔内"的关系在视角移动时恒定不变，绝不散架。
+     靶牌(100m外)保持不动；弹道判定不含 gaze，故不影响弹着。
+   位移幅值随眼距缩放：贴近时同样头位变化画面滑动更明显。 */
+function gazeFactor(){ return lerp(1.35, 0.72, S.eye/100); }
+function gazeShift(){
+  const f=gazeFactor();
+  const m=Math.min(W,H)*0.42;               // 限制平移，避免完全滑出画面
+  return {dx:clamp(-S.gaze.x*f,-m,m), dy:clamp(-S.gaze.y*f,-m,m)};
+}
+
+/* 正确三点一线的瞄准景况：准星尖压在 10 环下缘约 1/3 处（非正中靶心）。
+   这是真实的低瞄景况：归零使弹着仍落在 10 环中心。 */
+function aimDrop(g){ return g.R6*0.13*0.5; }   // 10环半径的一半（压住10环偏下三分之一区）
+
+/* ==================== 弹道物理（静默运行，无设置项） ====================
+   RK4 积分：初速、重力、平方空气阻力、100m 归零。落点用于判分。      */
+const BALLISTIC=(()=>{
+  const rho=1.225,Cd=0.28,d=0.0058,m=0.004;
+  return {v0:895,g:9.80665,k:0.5*rho*Cd*Math.PI*Math.pow(d/2,2)/m};
+})();
+
+function trajectory(elev,azim,range){
+  const v0=BALLISTIC.v0,k=BALLISTIC.k,g=BALLISTIC.g;
+  let p={x:0,y:0,z:0};
+  let v={x:Math.sin(azim)*Math.cos(elev)*v0,y:Math.sin(elev)*v0,z:Math.cos(azim)*Math.cos(elev)*v0};
+  const dt=0.0006; let t=0;
+  const acc=(vv)=>{
+    const sp=Math.hypot(vv.x,vv.y,vv.z)||1;
+    return {x:-k*sp*vv.x,y:-g-k*sp*vv.y,z:-k*sp*vv.z};
+  };
+  while(p.z<range && t<2){
+    const a1=acc(v);
+    const v2={x:v.x+a1.x*dt/2,y:v.y+a1.y*dt/2,z:v.z+a1.z*dt/2},a2=acc(v2);
+    const v3={x:v.x+a2.x*dt/2,y:v.y+a2.y*dt/2,z:v.z+a2.z*dt/2},a3=acc(v3);
+    const v4={x:v.x+a3.x*dt,y:v.y+a3.y*dt,z:v.z+a3.z*dt},a4=acc(v4);
+    p={x:p.x+(v.x+2*v2.x+2*v3.x+v4.x)*dt/6,
+       y:p.y+(v.y+2*v2.y+2*v3.y+v4.y)*dt/6,
+       z:p.z+(v.z+2*v2.z+2*v3.z+v4.z)*dt/6};
+    v={x:v.x+(a1.x+2*a2.x+2*a3.x+a4.x)*dt/6,
+       y:v.y+(a1.y+2*a2.y+2*a3.y+a4.y)*dt/6,
+       z:v.z+(a1.z+2*a2.z+2*a3.z+a4.z)*dt/6};
+    t+=dt;
+  }
+  const corr=clamp((p.z-range)/(v.z||1),0,dt*1.2);
+  return {x:p.x-v.x*corr,y:p.y-v.y*corr,t:t-corr};
+}
+const ZERO_ELEV=(()=>{
+  let lo=0,hi=0.02;
+  for(let i=0;i<42;i++){
+    const mid=(lo+hi)/2;
+    if(trajectory(mid,0,RANGE).y<0) lo=mid; else hi=mid;
+  }
+  return (lo+hi)/2;
+})();
+
+/* ==================== 靶纸几何（图2） ==================== */
+function targetGeom(){
+  const minD=Math.min(W,H);
+  // 靶牌、护圈、觇孔统一按画面短边 minD 定标（同一基准），保证横竖屏切换时
+  // "透过觇孔看到的靶牌与护圈"严格等比、观感一致；不再按 W 定标+clamp 造成比例漂移。
+  // 系数使桌面 1280×800 画面区(minD≈661)下靶牌约 84px（占画面宽约 10%，符合真实视角）。
+  const bw=minD*0.127;
+  const bh=bw*1.12;
+  const bx=cx-bw/2, by=cy-bh*0.5;
+  const ringCX=cx, ringCY=cy;   // 靶心=画面中心，默认准星压靶心
+  const R6=bw*0.30;             // 6环半径（最外计分环）
+  return {minD,bw,bh,bx,by,ringCX,ringCY,R6};
+}
+// 绿色人形的顶点（绘制与命中判定共用，确保"所见即所判"，且不受 DPR 变换影响）
+function greenPolygons(g){
+  const {bw,bh,ringCX:tx,by}=g;
+  const hw=bw*0.115, hy=by+bh*0.10, hh=bh*0.16;
+  // 头部用密集顶点近似原二次曲线（控制点 y=hy-hh*0.12），判定与绘制高度一致
+  const head=[ [tx-hw*0.82,hy+hh] ];
+  const N=10;
+  for(let i=0;i<=N;i++){
+    const t=i/N;                          // 0→1 从左到右
+    const x=lerp(tx-hw,tx+hw,t);
+    const apex=hy-hh*0.12, edgeY=hy+hh*0.18;
+    const y=(1-t)*(1-t)*edgeY + 2*(1-t)*t*apex + t*t*edgeY;  // 二次贝塞尔
+    head.push([x,y]);
+  }
+  head.push([tx+hw*0.82,hy+hh]);
+  const neck=[
+    [tx-bw*0.045,hy+hh*0.92],[tx+bw*0.045,hy+hh*0.92],
+    [tx+bw*0.045,hy+hh*0.92+bh*0.04],[tx-bw*0.045,hy+hh*0.92+bh*0.04]
+  ];
+  const body=[
+    [tx-bw*0.055,hy+hh*0.95],[tx+bw*0.055,hy+hh*0.95],
+    [tx+bw*0.16,hy+hh+bh*0.05],[tx+bw*0.40,by+bh*0.62],
+    [tx+bw*0.44,by+bh*0.98],[tx-bw*0.44,by+bh*0.98],
+    [tx-bw*0.40,by+bh*0.62],[tx-bw*0.16,hy+hh+bh*0.05]
+  ];
+  return [head,neck,body];
+}
+function buildGreenPath(g){
+  const p=new Path2D();
+  for(const poly of greenPolygons(g)){
+    p.moveTo(poly[0][0],poly[0][1]);
+    for(let i=1;i<poly.length;i++) p.lineTo(poly[i][0],poly[i][1]);
+    p.closePath();
+  }
+  return p;
+}
+// 点是否在任一绿色多边形内（射线法，纯数学，与 DPR/canvas 状态无关）
+function isInGreen(px,py,g){
+  for(const poly of greenPolygons(g)){
+    let inside=false;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
+      if(((yi>py)!==(yj>py)) && (px<(xj-xi)*(py-yi)/(yj-yi)+xi)) inside=!inside;
+    }
+    if(inside) return true;
+  }
+  return false;
+}
+
+/* ==================== 渲染主流程 ==================== */
+function render(){
+  const minD=Math.min(W,H);
+  const f=S.focus/100;
+  const targetBlur = f<0.32 ? lerp(6,1.8,f/0.32) : lerp(1.8,0,(f-0.32)/0.68);
+  const frontBlur  = f>0.68 ? lerp(1.5,13,(f-0.68)/0.32) : lerp(0,1.5,f/0.68);
+  // 第一人称针孔相机：各层按自身到眼睛的深度分别投影（尺寸 ∝ 1/深度）。
+  // ★刚体不散架：枪身/准星/觇孔共用同一平移量 gz，视角移动时三者相对位置恒定；
+  //   眼距的"近大远小"仅靠各层独立缩放 sRear/sFront 保留（锚点同为视线中心，不破坏刚体）。
+  //   靶场在 100m 外：保持完全静止。弹道判定始终用未投影的逻辑坐标。
+  const sRear=scaleRear(), sFront=scaleFront();
+  const gz=gazeShift();                              // 第一人称画面整体平移量（刚体同位移）
+
+  // 呼吸晃动驱动整枪刚体起伏（准星/觇孔始终同一刚体）。
+  // drop：正确三点一线的瞄准景况——准星尖压在10环下方约1/3，整枪一并下移，刚体不破坏。
+  const br=breathOffset();
+  const A=frontPos(), Rr=rearPos();
+  gGeom=targetGeom();
+  greenPath=buildGreenPath(gGeom);
+  const drop=aimDrop(gGeom);
+  const muzzle   ={x:cx+A.x+br.x,      y:cy+A.y+br.y+drop};
+  const aperture ={x:cx+Rr.x+br.x,     y:cy+Rr.y+br.y+drop};
+
+  // 1. 靶场静态层：尺寸变化时重绘清晰图；焦点变化时重建模糊图；每帧仅两次贴图
+  if(rangeDirty){
+    const mainCtx=ctx; ctx=rangeCtx;
+    ctx.clearRect(0,0,W,H);
+    drawRange(minD,gGeom); // 靶场静态层不含弹孔；弹着仅由缩略图呈现
+    ctx=mainCtx; rangeDirty=false; blurDirty=true;
+  }
+  // 模糊靶场按需重建（焦点滑块变化时才重算昂贵的高斯模糊）
+  const bq=Math.round(targetBlur*2)/2;   // 量化到 0.5px，减少无谓重算
+  if(blurDirty || bq!==lastBlur){
+    blurCtx.setTransform(1,0,0,1,0,0);
+    blurCtx.clearRect(0,0,blurCv.width,blurCv.height);
+    blurCtx.filter = bq>0.4 ? `blur(${bq}px)` : 'none';
+    blurCtx.drawImage(rangeCv,0,0);
+    blurCtx.filter='none';
+    lastBlur=bq; blurDirty=false;
+  }
+  // 靶场远景在 100m 外：深度极大，眼距/视角变化对其投影影响 <0.1% → 靶场/靶牌保持静止不动。
+  ctx.drawImage(blurCv,0,0,W,H);
+  // 主画面不再绘制弹孔：100m 实景中弹孔几乎不可见；弹着分布交由左上角缩略图/放大视图呈现
+
+  // ---- 枪身/准星层：中等深度(depthFront) ----
+  // ★与觇孔共用同一 gz 平移 → 刚体不散架；以视线中心(cx,cy)为锚点做透视缩放（尺寸 ∝ 1/深度）。
+  ctx.save();
+  ctx.translate(gz.dx, gz.dy);
+  ctx.translate(cx,cy);
+  ctx.scale(sFront,sFront);
+  ctx.translate(-cx,-cy);
+
+  // 2. 枪身（刚体连续带）；准星高于枪口
+  const ringR=minD*0.038;
+  const sightBase=muzzle.y+ringR*1.35;
+  drawRifleBody(muzzle, aperture, minD, sightBase);
+
+  // 3. 护圈准心：以护圈圆心为原点预渲染到缓存(含景深模糊)，每帧仅平移贴图
+  {
+    const bq=Math.round(frontBlur*2)/2;
+    if(sightDirty || bq!==lastFrontBlur || ringR!==lastRingR){
+      lastRingR=ringR;
+      const mainCtx=ctx; ctx=sightCtx;
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.clearRect(0,0,sightCv.width,sightCv.height);
+      ctx.save();
+      ctx.translate(sightPad,sightPad);
+      if(bq>0.4) ctx.filter=`blur(${bq}px)`;
+      drawFrontSight(0,0,minD,ringR);
+      ctx.restore();
+      ctx.filter='none';
+      ctx=mainCtx;
+      lastFrontBlur=bq; sightDirty=false;
+    }
+    ctx.drawImage(sightCv, muzzle.x-sightPad, muzzle.y-sightPad);
+  }
+
+  ctx.restore();   // 结束枪身/准星层透视变换
+
+  // 4. 觇孔遮挡 + 照门（最近深度 depthRear，缩放 sRear 最大；平移与枪身共用 gz，刚体不散架）
+  const holeR=apertureR(minD);
+  const ringW=holeR*0.115;   // 纯比例，横竖屏等比一致
+
+  // 照门孔在屏幕上的位置/半径：把逻辑孔坐标按照门层深度投影。
+  // 贴近时 sRear 变大 → 孔变大 → 视野变宽；远离时孔变小 → 视野收窄（近大远小）。
+  const vhx=cx+(aperture.x-cx)*sRear+gz.dx, vhy=cy+(aperture.y-cy)*sRear+gz.dy, vhr=holeR*sRear;
+
+  // 4a. 孔外暗化遮罩：铺满全屏（不随透视缩放，避免四周露底接缝），仅把孔对齐到上面算出的屏幕位置。
+  //     maskCtx 是独立单位变换画布，故直接传入屏幕绝对坐标。
+  {
+    const mainCtx=ctx; ctx=maskCtx;
+    ctx.clearRect(0,0,W,H);
+    drawApertureMask(vhx,vhy,vhr);
+    ctx=mainCtx;
+  }
+  ctx.drawImage(maskCv,0,0,W,H);
+
+  // 4b. 照门金属片：与枪身/准星共用同一 gz 平移（刚体），覆盖在遮罩之上。
+  ctx.save();
+  ctx.translate(gz.dx, gz.dy);
+  ctx.translate(cx,cy); ctx.scale(sRear,sRear); ctx.translate(-cx,-cy);
+  drawApertureRing(aperture.x, aperture.y, holeR, ringW, minD);
+  ctx.restore();
+
+  // 记录档位滚轮的屏幕命中区（与照门同一变换投影），供左/右拨动切换档位
+  {
+    const pw=flapSize(minD);
+    const {gx,gy,wheelW,wheelH}=gearWheelGeom(aperture.x,aperture.y,pw,holeR);
+    gearTap.x = gz.dx + cx + (gx-cx)*sRear;
+    gearTap.y = gz.dy + cy + (gy-cy)*sRear;
+    gearTap.hw = (wheelW/2)*sRear;
+    gearTap.hh = (wheelH/2)*sRear;
+  }
+
+  // 5. 影视后期：胶片颗粒 + 暗角（不遮挡教学信息）
+  drawFilmGrade(minD);
+  updateReadouts();
+}
+
+/* ==================== 靶场环境（写实质感） ==================== */
+function drawRange(minD, g){
+  const tx=g.ringCX, ty=g.ringCY;
+  const {bw,bh,bx,by}=g;
+
+  // ---- 天空：淡蓝灰渐变 + 散射光（靶场清晨/阴天，干净通透） ----
+  const sky=ctx.createLinearGradient(0,0,0,H*0.62);
+  sky.addColorStop(0,'#a2b6c4');
+  sky.addColorStop(.42,'#c5cfcb');
+  sky.addColorStop(.8,'#dedbc9');
+  sky.addColorStop(1,'#e5ddc7');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*0.62);
+
+  // 柔和云带（确定性，避免闪烁）
+  ctx.save();
+  for(let i=0;i<6;i++){
+    const px=det(i*3.1)*W, py=(0.08+det(i*5.7)*0.24)*H;
+    const rx=(0.10+det(i*2.3)*0.12)*W, ry=(0.012+det(i*7.9)*0.018)*H;
+    const cg=ctx.createRadialGradient(px,py,0,px,py,rx);
+    cg.addColorStop(0,'rgba(255,255,250,.28)');
+    cg.addColorStop(1,'rgba(255,255,250,0)');
+    ctx.fillStyle=cg;
+    ctx.beginPath();ctx.ellipse(px,py,rx,ry,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+
+  const hz=H*0.605;   // 地平线 / 挡弹堤顶
+
+  // ---- 挡弹堤（靶场标志）：远处横向土堤，草皮覆盖、顶线规整 ----
+  const bermTop=hz-H*0.042;
+  ctx.fillStyle='#74805c';
+  ctx.beginPath();ctx.moveTo(0,hz);
+  for(let i=0;i<=64;i++){
+    const px=i/64;
+    ctx.lineTo(px*W, bermTop+det(i*2.7)*H*0.010);
+  }
+  ctx.lineTo(W,hz);ctx.closePath();ctx.fill();
+  // 堤面背光层次
+  ctx.fillStyle='rgba(48,52,38,.30)';ctx.fillRect(0,bermTop+H*0.012,W,hz-bermTop-H*0.012);
+  // 堤后稀疏树冠（低对比、远）
+  ctx.fillStyle='rgba(74,88,66,.45)';
+  for(let i=0;i<26;i++){
+    const px=det(i*4.3)*W, py=bermTop-H*0.006-det(i*6.8)*H*0.026;
+    const r=H*(0.008+det(i*9.1)*0.013);
+    ctx.beginPath();ctx.ellipse(px,py,r*1.3,r,0,0,Math.PI*2);ctx.fill();
+  }
+
+  // ---- 靶场地面：压实土 + 割草明暗条纹（沿射向透视收敛） ----
+  const gnd=ctx.createLinearGradient(0,hz,0,H);
+  gnd.addColorStop(0,'#918468');gnd.addColorStop(.38,'#7f7357');gnd.addColorStop(1,'#615840');
+  ctx.fillStyle=gnd;ctx.fillRect(0,hz,W,H-hz);
+  // 割草条纹：以靶位为中轴，越近越宽，营造纵深
+  for(let i=-6;i<=6;i++){
+    const t=i/6;
+    ctx.beginPath();
+    ctx.moveTo(tx+t*bw*1.6, hz);
+    ctx.lineTo(tx+t*bw*1.6+bw*0.16, hz);
+    ctx.lineTo(tx+t*W*0.62+W*0.07, H);
+    ctx.lineTo(tx+t*W*0.62, H);
+    ctx.closePath();
+    ctx.fillStyle=i%2===0?'rgba(255,255,235,.035)':'rgba(40,38,26,.045)';
+    ctx.fill();
+  }
+  // 靶道边线：两条由近及远汇聚到靶位的浅色标线
+  ctx.strokeStyle='rgba(232,228,205,.34)';ctx.lineWidth=Math.max(1,W*0.0016);
+  for(const side of [-1,1]){
+    ctx.beginPath();
+    ctx.moveTo(tx+side*bw*1.05, hz+H*0.006);
+    ctx.lineTo(tx+side*W*0.46, H);
+    ctx.stroke();
+  }
+  // 地面碎草纹理（确定性）
+  ctx.strokeStyle='rgba(66,76,48,.28)';ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let i=0;i<200;i++){
+    const px=det(i*5.3)*W, py=(hz+0.01+det(i*8.7)*0.39)*H;
+    const len=3+det(i*11.1)*6;
+    ctx.moveTo(px,py);ctx.lineTo(px+(det(i*2.9)-0.5)*4,py-len);
+  }
+  ctx.stroke();
+
+  // 两侧辅助靶位（同场其他射击位，弱化以突出主靶）
+  for(const side of [-1,1]){
+    const sx=tx+side*bw*2.4, sw=bw*0.42, sh=sw*1.12;
+    const sy=hz+H*0.02-sh*0.5;
+    ctx.fillStyle='rgba(58,48,32,.75)';ctx.fillRect(sx-2,sy,4,sh+H*0.04);
+    ctx.fillStyle='rgba(226,222,208,.82)';ctx.fillRect(sx-sw/2,sy,sw,sh);
+    ctx.strokeStyle='rgba(70,70,66,.45)';ctx.lineWidth=1;
+    for(const rr of [0.34,0.2,0.09]){
+      ctx.beginPath();ctx.arc(sx,sy+sh*0.45,sw*rr,0,Math.PI*2);ctx.stroke();
+    }
+  }
+
+  // 靶壕土坡：靶位下方的浅凹与堆土（标识弹着区）
+  ctx.fillStyle='rgba(70,62,46,.55)';
+  ctx.beginPath();ctx.ellipse(tx,hz+H*0.055,W*0.30,H*0.035,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(44,38,28,.28)';
+  ctx.beginPath();ctx.ellipse(tx,hz+H*0.075,W*0.26,H*0.022,0,0,Math.PI*2);ctx.fill();
+
+  // ---- 背景光线：统一调节靶场环境明暗（天空/远山/地面/土坡），靶纸在其后绘制不受影响 ----
+  const lf=lightF();
+  if(lf<1){
+    // 光线不足时叠加冷调暗幕；光线越暗，靶场四野越幽暗，贴近黄昏/阴天实景
+    ctx.fillStyle=`rgba(8,14,20,${((1-lf)*0.82).toFixed(3)})`;
+    ctx.fillRect(0,0,W,H);
+  }else if(lf>1){
+    // 强光：叠加暖白提亮层，最高档显著明亮（解决"调到最大仍偏暗"）
+    ctx.fillStyle=`rgba(255,250,235,${((lf-1)*0.62).toFixed(3)})`;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // ---- 靶架（木质立柱 + 金属夹具） ----
+  const postTop=by+bh*0.12, postH=bh*1.02;
+  for(const side of [-1,1]){
+    const px=tx+side*bw*0.67;
+    const wood=ctx.createLinearGradient(px-6,0,px+6,0);
+    wood.addColorStop(0,'#3a2c1b');wood.addColorStop(.4,'#6b5334');wood.addColorStop(.7,'#5a452b');wood.addColorStop(1,'#2f2417');
+    ctx.fillStyle=wood;ctx.fillRect(px-6,postTop,12,postH);
+    ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(px+4,postTop,2,postH);
+    // 木纹节
+    ctx.fillStyle='rgba(30,22,14,.35)';
+    for(let k=0;k<3;k++) ctx.fillRect(px-4,postTop+det(k+side+8)*postH*0.8,8,2);
+  }
+
+  // ---- 靶纸（图2：绿色人形之外为白色背景） ----
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=18;ctx.shadowOffsetY=8;
+  const paper=ctx.createLinearGradient(bx,by,bx+bw*0.3,by+bh);
+  paper.addColorStop(0,'#faf9f4');paper.addColorStop(.5,'#f2f0e8');paper.addColorStop(1,'#e6e3d7');
+  ctx.fillStyle=paper;ctx.fillRect(bx,by,bw,bh);
+  ctx.restore();
+  // 纸质纤维纹理（clip 在纸内，确定性）
+  ctx.save();
+  ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();
+  ctx.fillStyle='rgba(120,110,88,.055)';
+  for(let i=0;i<200;i++){
+    const px=bx+det(i*3.7)*bw, py=by+det(i*7.3)*bh;
+    ctx.fillRect(px,py,0.8,0.8);
+  }
+  // 轻微折痕/受光不均
+  const fold=ctx.createLinearGradient(bx,by,bx+bw,by+bh*0.3);
+  fold.addColorStop(0,'rgba(255,255,255,.10)');fold.addColorStop(.5,'rgba(255,255,255,0)');fold.addColorStop(1,'rgba(90,80,60,.06)');
+  ctx.fillStyle=fold;ctx.fillRect(bx,by,bw,bh);
+  ctx.restore();
+  // 纸边厚度阴影
+  ctx.strokeStyle='rgba(90,82,64,.35)';ctx.lineWidth=1.5;
+  ctx.strokeRect(bx+0.75,by+0.75,bw-1.5,bh-1.5);
+  // 金属夹（纸面上缘两枚）
+  for(const fx of [bx+bw*0.22,bx+bw*0.78]){
+    const fy=by+bh*0.045;
+    ctx.fillStyle='#9aa096';ctx.fillRect(fx-7,fy-4,14,9);
+    ctx.fillStyle='#5d635a';ctx.fillRect(fx-7,fy+2,14,3);
+    ctx.fillStyle='rgba(255,255,255,.5)';ctx.fillRect(fx-6,fy-3,12,1.5);
+  }
+
+  // ---- 绿色人形（共用 Path2D，绘制与判定一致） ----
+  const G1='#077445',G2='#0a6e47',G3='#095f3e';
+  const gg=ctx.createLinearGradient(tx-bw*0.32,by,tx+bw*0.32,by+bh);
+  gg.addColorStop(0,G1);gg.addColorStop(.5,G2);gg.addColorStop(1,G3);
+  ctx.fillStyle=gg;ctx.fill(greenPath);
+  // 人形内部纸纹透出（clip 到人形）
+  ctx.save();ctx.clip(greenPath);
+  ctx.fillStyle='rgba(255,255,255,.035)';
+  for(let i=0;i<120;i++){
+    const px=bx+det(i*5.9)*bw, py=by+det(i*9.1)*bh;
+    ctx.fillRect(px,py,0.8,0.8);
+  }
+  // 人形上缘受光
+  const gl=ctx.createLinearGradient(0,by,0,by+bh*0.6);
+  gl.addColorStop(0,'rgba(255,255,255,.12)');gl.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=gl;ctx.fillRect(bx,by,bw,bh*0.6);
+  ctx.restore();
+
+  // ---- 环线（白色细同心圆 6→9）----
+  // 靶牌按真实视角缩小，环线用固定细线宽保证在焦内仍可辨认
+  const RCX=g.ringCX, RCY=g.ringCY, R6=g.R6;
+  ctx.lineWidth=1;
+  for(let ring=6;ring<=9;ring++){
+    ctx.beginPath();ctx.arc(RCX,RCY,R6*(11-ring)/5,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,.92)';ctx.stroke();
+  }
+  // 10环白心 + 绿字
+  const r10=R6*0.13;
+  ctx.beginPath();ctx.arc(RCX,RCY,r10,0,Math.PI*2);
+  ctx.fillStyle='#f8f7f2';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=1;ctx.stroke();
+  const ringFont=clamp(bw*0.072,7,10);
+  ctx.fillStyle=G2;ctx.font=`700 ${ringFont}px monospace`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('10',RCX,RCY+0.5);
+  // 环号（字号随靶尺寸等比缩放，窄屏保留下限以保证可辨认）
+  ctx.fillStyle='rgba(255,255,255,.95)';ctx.textBaseline='middle';
+  ctx.font=`${clamp(bw*0.064,6,9)}px monospace`;ctx.textAlign='center';
+  ctx.fillText('6',RCX+R6*0.92+5,RCY);
+  ctx.fillText('7',RCX+R6*0.72+5,RCY);
+  ctx.fillText('8',RCX+R6*0.52+5,RCY);
+  ctx.fillText('9',RCX+R6*0.32+5,RCY);
+}
+
+/* 主景况不绘制弹孔：真实 100m 视角下弹孔肉眼不可辨。
+   弹着数据仍保留在 impacts（归一化坐标），由左上角缩略图与放大视图清晰呈现。 */
+
+/* ==================== 弹着缩略图 / 放大视图 ==================== */
+function drawTargetCard(canvas, w, h, detailed){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+  canvas.style.width=w+'px'; canvas.style.height=h+'px';
+  const c=canvas.getContext('2d');
+  c.setTransform(dpr,0,0,dpr,0,0);
+  c.clearRect(0,0,w,h);
+
+  const bw=Math.min(w*0.80, h*0.80/1.12), bh=bw*1.12;
+  const bx=(w-bw)/2, by=(h-bh)/2;
+  const tcx=w/2, tcy=h/2, R6=bw*0.30;
+
+  c.fillStyle='#dedbd0'; c.fillRect(0,0,w,h);
+  c.save(); c.shadowColor='rgba(0,0,0,.35)'; c.shadowBlur=6; c.shadowOffsetY=2;
+  c.fillStyle='#f6f4ec'; c.fillRect(bx,by,bw,bh); c.restore();
+
+  // 绿色人形（与主靶同一几何，按比例缩放）
+  const tg={bw,bh,bx,by,ringCX:tcx,ringCY:tcy,R6};
+  c.fillStyle='#0a6e47';
+  for(const poly of greenPolygons(tg)){
+    c.beginPath(); c.moveTo(poly[0][0],poly[0][1]);
+    for(let i=1;i<poly.length;i++) c.lineTo(poly[i][0],poly[i][1]);
+    c.closePath(); c.fill();
+  }
+  // 环线
+  c.strokeStyle='rgba(255,255,255,.95)'; c.lineWidth=1;
+  for(let ring=6;ring<=9;ring++){ c.beginPath(); c.arc(tcx,tcy,R6*(11-ring)/5,0,Math.PI*2); c.stroke(); }
+  c.beginPath(); c.arc(tcx,tcy,Math.max(2,R6*0.13),0,Math.PI*2);
+  c.fillStyle='#f8f7f2'; c.fill(); c.stroke();
+  if(detailed){
+    c.fillStyle='#0a6e47'; c.font=`700 ${clamp(bw*0.10,8,13)}px monospace`;
+    c.textAlign='center'; c.textBaseline='middle'; c.fillText('10',tcx,tcy+0.5);
+    for(const ring of [6,7,8,9]){
+      c.fillStyle='rgba(255,255,255,.95)'; c.font=`${clamp(bw*0.075,7,11)}px monospace`;
+      c.fillText(String(ring), tcx+R6*(11-ring)/5*0.92+5, tcy);
+    }
+  }
+  // 弹孔：清晰标记，便于读取弹着分布（脱靶为灰色）
+  const gg=gGeom||targetGeom();
+  impacts.forEach((im,i)=>{
+    const nx=(im.nx!==undefined)?im.nx:(im.x-gg.ringCX)/gg.bw;
+    const ny=(im.ny!==undefined)?im.ny:(im.y-gg.ringCY)/gg.bw;
+    const px=tcx+nx*bw, py=tcy+ny*bw;
+    if(px<4||px>w-4||py<4||py>h-4) return;
+    const miss=im.ring===0, er=Math.max(2.2,bw*0.016);
+    c.fillStyle=miss?'rgba(120,120,120,.85)':'rgba(8,10,8,.92)';
+    c.beginPath(); c.arc(px,py,er,0,Math.PI*2); c.fill();
+    c.strokeStyle=miss?'rgba(150,150,150,.9)':'rgba(206,54,36,.95)'; c.lineWidth=1.4;
+    c.beginPath(); c.arc(px,py,er+2.2,0,Math.PI*2); c.stroke();
+    if(detailed){
+      c.fillStyle=miss?'#666':'#8f2013'; c.font='700 9px monospace';
+      c.textAlign='left'; c.textBaseline='bottom';
+      c.fillText(String(i+1), px+er+3, py-er-1);
+    }
+  });
+  c.strokeStyle='rgba(90,82,64,.45)'; c.lineWidth=1; c.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);
+}
+const thumbCv=document.getElementById('thumb-cv');
+const bigCv=document.getElementById('big-cv');
+function updateThumbs(){
+  const tr=thumbCv.getBoundingClientRect();
+  if(tr.width>1) drawTargetCard(thumbCv, Math.round(tr.width), Math.round(tr.height), false);
+  if(document.getElementById('modal').classList.contains('show')) openBig();
+}
+function openBig(){
+  document.getElementById('modal').classList.add('show');
+  const w=Math.round(Math.min(360, window.innerWidth*0.82));
+  drawTargetCard(bigCv, w, Math.round(w*1.12), true);
+  const n=impacts.length, tens=impacts.filter(im=>im.ring===10).length;
+  const miss=impacts.filter(im=>im.ring===0).length;
+  document.getElementById('modal-foot').textContent=
+    `共 ${n} 发 · 十环 ${tens} 发 · 脱靶 ${miss} 发` + (n?'　（红圈数字为击发顺序）':'');
+}
+
+/* ==================== 枪身：连续刚体带 ==================== */
+function drawRifleBody(muzzle, aperture, minD, sightBase){
+  let ax=aperture.x-muzzle.x, ay=aperture.y-muzzle.y+minD*0.30;
+  const L=Math.hypot(ax,ay)||1;
+  const ux=ax/L,uy=ay/L, px=-uy,py=ux;
+  const ang=Math.atan2(uy,ux);
+  const startX=clamp(muzzle.x+ux*(sightBase-muzzle.y)/(uy||1),muzzle.x-minD*0.2,muzzle.x+minD*0.2);
+  const origin={x:startX,y:sightBase};
+  // 轴向站点 → 世界坐标 + 半宽。第一人称：近端(照门)宽、远端(枪口)窄，透视收敛。
+  const STA=[
+    {t:0,        w:W*0.018},   // 枪口/消焰器
+    {t:minD*0.05,w:W*0.030},   // 枪管
+    {t:minD*0.11,w:W*0.052},   // 导气箍
+    {t:minD*0.20,w:W*0.070},   // 护木前
+    {t:minD*0.32,w:W*0.092},   // 护木后/机匣前
+    {t:minD*0.46,w:W*0.130},   // 机匣
+    {t:minD*0.64,w:W*0.200},   // 照门座/机匣后
+    {t:H*1.10,   w:W*0.34}
+  ];
+  const P=STA.map(s=>({x:origin.x+ux*s.t,y:origin.y+uy*s.t,w:s.w,t:s.t}));
+  const at=(t)=>{ // 给定轴向 t，线性插值得中心点与半宽
+    let i=0; while(i<P.length-2 && P[i+1].t<t)i++;
+    const a=P[i],b=P[i+1],k=clamp((t-a.t)/((b.t-a.t)||1),0,1);
+    return {x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k),w:lerp(a.w,b.w,k)};
+  };
+  const line=(t,off)=>{const q=at(t);return {x:q.x+px*q.w*off,y:q.y+py*q.w*off};};
+
+  // 主体：磷化氧化金属渐变
+  const gcx=origin.x+ux*minD*0.2;
+  const bg=ctx.createLinearGradient(gcx-W*0.22,0,gcx+W*0.22,0);
+  bg.addColorStop(0,'#070907');bg.addColorStop(.16,'#1a201a');bg.addColorStop(.38,'#313930');
+  bg.addColorStop(.54,'#272e26');bg.addColorStop(.78,'#141a14');bg.addColorStop(1,'#050705');
+  ctx.fillStyle=bg;
+  ctx.beginPath();
+  ctx.moveTo(P[0].x+px*P[0].w,P[0].y+py*P[0].w);
+  for(let i=1;i<P.length;i++)ctx.lineTo(P[i].x+px*P[i].w,P[i].y+py*P[i].w);
+  for(let i=P.length-1;i>=0;i--)ctx.lineTo(P[i].x-px*P[i].w,P[i].y-py*P[i].w);
+  ctx.closePath();ctx.fill();
+
+  // clip 到枪身内绘制所有表面细节
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(P[0].x+px*P[0].w,P[0].y+py*P[0].w);
+  for(let i=1;i<P.length;i++)ctx.lineTo(P[i].x+px*P[i].w,P[i].y+py*P[i].w);
+  for(let i=P.length-1;i>=0;i--)ctx.lineTo(P[i].x-px*P[i].w,P[i].y-py*P[i].w);
+  ctx.closePath();ctx.clip();
+
+  // 金属拉丝
+  ctx.strokeStyle='rgba(220,230,215,.045)';ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let k=-8;k<=8;k++){
+    const off=k/8;
+    for(let i=0;i<P.length-1;i++){
+      ctx.moveTo(P[i].x+px*P[i].w*off,P[i].y+py*P[i].w*off);
+      ctx.lineTo(P[i+1].x+px*P[i+1].w*off,P[i+1].y+py*P[i+1].w*off);
+    }
+  }
+  ctx.stroke();
+
+  // 护木段（聚合物，略带暖灰）与机匣段（冷灰金属）色差 + 分界缝
+  const seg=(t0,t1,c0,c1)=>{
+    const a=at(t0),b=at(t1);
+    const g=ctx.createLinearGradient(a.x-W*0.1,0,a.x+W*0.1,0);
+    g.addColorStop(0,c0);g.addColorStop(.5,c1);g.addColorStop(1,c0);
+    ctx.fillStyle=g;ctx.beginPath();
+    ctx.moveTo(a.x+px*a.w,a.y+py*a.w);ctx.lineTo(b.x+px*b.w,b.y+py*b.w);
+    ctx.lineTo(b.x-px*b.w,b.y-py*b.w);ctx.lineTo(a.x-px*a.w,a.y-py*a.w);
+    ctx.closePath();ctx.fill();
+  };
+  seg(minD*0.11,minD*0.32,'rgba(38,44,37,.55)','rgba(60,68,57,.55)');   // 护木
+  seg(minD*0.34,minD*0.60,'rgba(26,32,26,.50)','rgba(48,56,47,.50)');   // 机匣
+  // 分界缝
+  ctx.strokeStyle='rgba(2,4,2,.8)';ctx.lineWidth=Math.max(1.5,minD*0.003);
+  for(const t of [minD*0.11,minD*0.33,minD*0.60]){
+    const a=line(t,-1),b=line(t,1);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+
+  // 皮卡汀尼导轨：顶面 + 双侧立体齿（图2/图4特征）
+  const tS=minD*0.04,tE=minD*0.60;
+  const n=Math.max(6,Math.round((tE-tS)/(minD*0.018)));
+  for(let s=0;s<n;s++){
+    const t=lerp(tS,tE,(s+0.5)/n);
+    const q=at(t);
+    const yw=q.w*0.72;
+    // 齿：横向短带，顶亮底暗
+    const p1={x:q.x+px*yw,y:q.y+py*yw},p2={x:q.x-px*yw,y:q.y-py*yw};
+    ctx.strokeStyle='rgba(4,7,4,.9)';ctx.lineWidth=Math.max(1.6,minD*0.004);
+    ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+    ctx.strokeStyle='rgba(190,202,185,.20)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(q.x-px*yw*0.35,q.y-py*yw*0.35);ctx.stroke();
+  }
+  // 导轨两条纵向亮棱
+  ctx.strokeStyle='rgba(170,182,164,.16)';ctx.lineWidth=1.2;
+  for(const off of [-0.72,0.72]){
+    ctx.beginPath();
+    for(let s=0;s<=16;s++){const q=line(lerp(tS,tE,s/16),off);s?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}
+    ctx.stroke();
+  }
+
+  // 上盖高光带
+  ctx.globalAlpha=.4;
+  const hi=ctx.createLinearGradient(gcx-W*0.1,0,gcx+W*0.1,0);
+  hi.addColorStop(0,'rgba(150,165,145,0)');hi.addColorStop(.5,'rgba(180,195,175,.4)');hi.addColorStop(1,'rgba(150,165,145,0)');
+  ctx.fillStyle=hi;ctx.beginPath();
+  for(let i=0;i<P.length;i++)ctx.lineTo(P[i].x+px*P[i].w*0.22,P[i].y+py*P[i].w*0.22);
+  for(let i=P.length-1;i>=0;i--)ctx.lineTo(P[i].x-px*P[i].w*0.06,P[i].y-py*P[i].w*0.06);
+  ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+
+  // 抛壳口（机匣侧面，右侧）
+  const et=minD*0.40, e=at(et);
+  ctx.save();ctx.translate(e.x,e.y);ctx.rotate(ang-Math.PI/2);
+  const ew=W*0.030,eh=minD*0.030;
+  ctx.fillStyle='rgba(2,4,2,.92)';ctx.fillRect(ew*0.1,-eh*0.5,ew,eh);
+  ctx.fillStyle='#394136';ctx.fillRect(ew*0.1,-eh*0.5,ew*0.9,eh*0.18);       // 上沿
+  ctx.fillStyle='#20261f';ctx.fillRect(ew*0.1,eh*0.32,ew*0.9,eh*0.18);       // 下沿
+  ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(ew*0.1,-eh*0.5,ew,1.5);
+  // 拉机柄
+  ctx.fillStyle='#404840';ctx.fillRect(ew*1.0,-eh*0.12,ew*0.6,eh*0.24);
+  ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(ew*1.55,-eh*0.12,ew*0.12,eh*0.24);
+  ctx.restore();
+
+  // 快慢机/保险拨片（抛壳口后下方）
+  const st=minD*0.47, se=at(st);
+  ctx.save();ctx.translate(se.x,se.y);ctx.rotate(ang-Math.PI/2);
+  ctx.fillStyle='#0c0f0c';ctx.beginPath();ctx.arc(-W*0.055,minD*0.006,minD*0.010,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#485047';ctx.beginPath();ctx.arc(-W*0.055,minD*0.006,minD*0.005,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(210,222,200,.5)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(-W*0.055,minD*0.006);ctx.lineTo(-W*0.067,-minD*0.004);ctx.stroke();
+  ctx.restore();
+
+  // 护木散热孔阵列（左右两列椭圆）
+  ctx.fillStyle='rgba(0,0,0,.55)';
+  for(let r=0;r<3;r++){
+    const t=minD*(0.14+r*0.055), q=at(t);
+    for(const off of [-0.5,0.5]){
+      ctx.save();ctx.translate(q.x+px*q.w*off,q.y+py*q.w*off);ctx.rotate(ang);
+      ctx.beginPath();ctx.ellipse(0,0,W*0.0045,minD*0.010,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='rgba(150,162,145,.18)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.ellipse(0,0,W*0.0045,minD*0.010,0,Math.PI*1.05,Math.PI*1.6);ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 导气箍（枪管中部，准星后方）
+  const gt=minD*0.09, g=at(gt);
+  ctx.save();ctx.translate(g.x,g.y);ctx.rotate(ang-Math.PI/2);
+  const gw=W*0.030,gh=minD*0.016;
+  const gg=ctx.createLinearGradient(-gw,0,gw,0);
+  gg.addColorStop(0,'#121712');gg.addColorStop(.5,'#394136');gg.addColorStop(1,'#0d110d');
+  ctx.fillStyle=gg;ctx.fillRect(-gw,-gh,gw*2,gh*2);
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(-gw,gh*0.55,gw*2,gh*0.45);
+  ctx.restore();
+
+  ctx.restore(); // end clip
+
+  // 弹匣轮廓（第一人称机匣下方隐约可见的弯曲弹匣上段）
+  const mt=minD*0.44, m=at(mt);
+  ctx.save();ctx.translate(m.x,m.y);ctx.rotate(ang-Math.PI/2);
+  const magW=W*0.055,magH=minD*0.085;
+  const mg=ctx.createLinearGradient(-magW,0,magW,0);
+  mg.addColorStop(0,'rgba(8,11,8,.75)');mg.addColorStop(.5,'rgba(38,45,37,.7)');mg.addColorStop(1,'rgba(7,9,7,.75)');
+  ctx.fillStyle=mg;ctx.beginPath();
+  ctx.moveTo(-magW*0.8,minD*0.02);ctx.lineTo(magW*0.8,minD*0.02);
+  ctx.lineTo(magW*0.95,magH);ctx.quadraticCurveTo(magW*0.5,magH*1.15,0,magH*1.1);
+  ctx.quadraticCurveTo(-magW*0.7,magH*1.0,-magW*0.9,magH*0.85);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1;
+  for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(-magW*0.82,magH*i/4);ctx.lineTo(magW*0.85,magH*i/4);ctx.stroke();}
+  ctx.restore();
+}
+
+/* ==================== 护圈准心（图1）：准星尖位于护圈圆心 ==================== */
+function drawFrontSight(fx,fy,minD,ringR){
+  const ringCY=fy;                 // 圆心=准星尖锚点：准星在护圈中央
+  const baseY=fy+ringR*1.35;       // 基座（枪口）在护圈下方
+  const w=ringR*0.15;
+
+  // 护圈：氧化金属 + 内外缘高光 + 磨损点
+  const thick=ringR*0.13;    // 纯比例，横竖屏等比一致
+  const rg=ctx.createRadialGradient(fx-ringR*0.35,ringCY-ringR*0.35,ringR*0.45,fx,ringCY,ringR+thick);
+  rg.addColorStop(0,'#505a4e');rg.addColorStop(.3,'#252c24');rg.addColorStop(.7,'#0c100c');rg.addColorStop(1,'#040604');
+  ctx.beginPath();ctx.arc(fx,ringCY,ringR+thick/2,0,Math.PI*2);
+  ctx.lineWidth=thick;ctx.strokeStyle=rg;ctx.stroke();
+  // 内缘亮边
+  ctx.beginPath();ctx.arc(fx,ringCY,ringR-thick*0.1,0,Math.PI*2);
+  ctx.lineWidth=1.5;ctx.strokeStyle='rgba(210,222,200,.34)';ctx.stroke();
+  // 外缘暗边
+  ctx.beginPath();ctx.arc(fx,ringCY,ringR+thick*0.65,0,Math.PI*2);
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();
+  // 左上高光弧（统一光源）
+  ctx.beginPath();ctx.arc(fx,ringCY,ringR+thick*0.18,Math.PI*1.05,Math.PI*1.55);
+  ctx.lineWidth=2.2;ctx.strokeStyle='rgba(230,240,220,.4)';ctx.stroke();
+  // 磨损点
+  ctx.fillStyle='rgba(215,225,205,.25)';
+  for(let i=0;i<7;i++){
+    const a=det(i*4.2)*Math.PI*2;
+    ctx.beginPath();ctx.arc(fx+Math.cos(a)*(ringR+thick*0.2),ringCY+Math.sin(a)*(ringR+thick*0.2),1,0,Math.PI*2);ctx.fill();
+  }
+
+  // 准星座（导气箍）
+  ctx.fillStyle='#141814';
+  ctx.beginPath();
+  ctx.moveTo(fx-ringR*0.46,baseY+ringR*0.28);
+  ctx.lineTo(fx-ringR*0.34,baseY-ringR*0.16);
+  ctx.lineTo(fx+ringR*0.34,baseY-ringR*0.16);
+  ctx.lineTo(fx+ringR*0.46,baseY+ringR*0.28);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(fx-ringR*0.34,baseY-ringR*0.16,ringR*0.68,2);
+  ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(fx-ringR*0.30,baseY+ringR*0.10,ringR*0.60,2);
+
+  // 准星柱：从基座伸至圆心（准星尖 fy）
+  const postTop=fy;
+  const mg=ctx.createLinearGradient(fx-w,0,fx+w,0);
+  mg.addColorStop(0,'#070a07');mg.addColorStop(.35,'#2c332b');mg.addColorStop(.58,'#404840');mg.addColorStop(1,'#090c09');
+  ctx.fillStyle=mg;
+  ctx.beginPath();
+  ctx.moveTo(fx-w*1.2,baseY-ringR*0.12);
+  ctx.lineTo(fx-w*0.6,postTop);
+  ctx.lineTo(fx+w*0.6,postTop);
+  ctx.lineTo(fx+w*1.2,baseY-ringR*0.12);
+  ctx.closePath();ctx.fill();
+  // 柱体竖向高光
+  ctx.fillStyle='rgba(220,230,215,.18)';ctx.fillRect(fx-w*0.18,postTop,w*0.22,baseY-ringR*0.12-postTop);
+
+  // 柱顶黑片 + 氚光点（瞄准基准，位于圆心 fx,fy）
+  ctx.fillStyle='#040604';ctx.fillRect(fx-w*0.72,fy-ringR*0.04,w*1.44,ringR*0.1);
+  const dotR=Math.max(2.6,w*0.5);
+  ctx.save();
+  ctx.shadowColor='rgba(180,255,80,.95)';ctx.shadowBlur=12;
+  ctx.fillStyle='#c8f24c';ctx.beginPath();ctx.arc(fx,fy,dotR,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  ctx.fillStyle='#eaffb4';ctx.beginPath();ctx.arc(fx-dotR*0.25,fy-dotR*0.25,dotR*0.34,0,Math.PI*2);ctx.fill();
+}
+
+/* ==================== 觇孔遮挡 + 照门 ==================== */
+function drawApertureMask(hx,hy,r){
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,W,H);
+  ctx.arc(hx,hy,r,0,Math.PI*2,true);
+  // 孔外为照门金属片遮挡：遮挡范围随"整个画面视点缩放"统一变化（贴近时金属片放大挡得更多），
+  // 不再单独随眼距改变浓度，避免局部视觉变化。浓度仅受背景光线调节：光线越强越通透。
+  const k=lerp(1.0,0.25,Math.pow(S.light/100,2));
+  const a0=clamp(0.93*k,0.14,0.95), a1=clamp(0.85*k,0.12,0.9);
+  const a2=clamp(0.74*k,0.10,0.82), a3=clamp(0.66*k,0.08,0.74);
+  const g=ctx.createRadialGradient(hx,hy,r*0.92,hx,hy,Math.max(W,H)*0.72);
+  g.addColorStop(0,`rgba(3,5,3,${a0.toFixed(3)})`);
+  g.addColorStop(.30,`rgba(4,6,4,${a1.toFixed(3)})`);
+  g.addColorStop(.65,`rgba(3,5,3,${a2.toFixed(3)})`);
+  g.addColorStop(1,`rgba(2,3,2,${a3.toFixed(3)})`);
+  ctx.fillStyle=g;ctx.fill('evenodd');ctx.restore();
+}
+/* 参考图结构：翻转式照门 = 上部圆润翻转片(中央偏上开小孔=觇孔本体) + 下部梯形底座(带固定孔) + 侧面滚花旋钮
+   "小孔"即觇孔，是第一人称透过它观察准星与靶的窗口，也是瞄准基准点(hx,hy)。 */
+/* 档位滚轮几何（照门刚体局部坐标，CSS像素）：尺寸更小、位于护圈下方外侧。
+   绘制与命中区共用本函数，确保二者永远对齐，不会因分别计算而错位。 */
+function gearWheelGeom(hx,hy,pw,r){
+  const wheelW=Math.max(pw*0.30,26), wheelH=Math.max(pw*0.15,12);
+  // 上移到觇孔下缘内侧：滚轮上沿紧贴孔边，落在翻转片金属面上，与护圈融为一体。
+  // 上限钳在翻转片下沿以内，避免大孔径档位时滑出金属面。
+  const gy=Math.min(hy+r+wheelH*0.55+pw*0.01, hy+pw*0.50);
+  return {gx:hx, gy, wheelW, wheelH};
+}
+
+function drawApertureRing(hx,hy,r,rw,minD){
+  // ---- 翻转片金属板：上部圆弧、下部略收，中央挖去小孔 ----
+  // 外框尺寸固定（枪上零件），与孔径档位、人眼位置均无关；只有中央孔洞随档位改。
+  const pw=flapSize(minD), ph=pw*1.054;  // 固定板宽/高：小孔开在叶片偏上位置
+  const pcx=hx, pcy=hy+pw*0.10;          // 板中心（小孔位于板偏上，符合参考图）
+  ctx.save();
+  ctx.beginPath();
+  const arcY=pcy-ph*0.16, rad=pw*0.5;
+  ctx.moveTo(pcx-rad,arcY);
+  ctx.arc(pcx,arcY,rad,Math.PI,0);
+  ctx.lineTo(pcx+pw*0.40,pcy+ph*0.40);
+  ctx.lineTo(pcx-pw*0.40,pcy+ph*0.40);
+  ctx.closePath();
+  // 反向挖去小孔：孔内部透出靶场
+  ctx.moveTo(hx+r,hy);
+  ctx.arc(hx,hy,r,0,Math.PI*2,true);
+  const pg=ctx.createLinearGradient(pcx-pw/2,pcy-ph/2,pcx+pw/2,pcy+ph/2);
+  pg.addColorStop(0,'#5c665a');pg.addColorStop(.26,'#394136');
+  pg.addColorStop(.58,'#1d241d');pg.addColorStop(1,'#0b0e0b');
+  ctx.fillStyle=pg;ctx.fill('evenodd');
+  // 板面左上高光弧（统一光源）
+  ctx.beginPath();ctx.arc(pcx,arcY,rad*0.86,Math.PI*1.08,Math.PI*1.52);
+  ctx.lineWidth=Math.max(2,pw*0.007);ctx.strokeStyle='rgba(225,235,215,.42)';ctx.stroke();
+  // 板外缘描边（让翻转片从暗背景中凸显）
+  ctx.beginPath();
+  ctx.moveTo(pcx-rad,arcY);
+  ctx.arc(pcx,arcY,rad,Math.PI,0);
+  ctx.lineTo(pcx+pw*0.40,pcy+ph*0.40);
+  ctx.lineTo(pcx-pw*0.40,pcy+ph*0.40);
+  ctx.closePath();
+  ctx.lineWidth=Math.max(1.5,pw*0.004);ctx.strokeStyle='rgba(8,11,8,.8)';ctx.stroke();
+  ctx.restore();
+
+  // ---- 小孔金属边缘：有厚度，内缘受光、外缘暗（这就是"觇孔"孔的壁） ----
+  ctx.beginPath();ctx.arc(hx,hy,r+rw*0.5,0,Math.PI*2);
+  ctx.lineWidth=rw;
+  const eg=ctx.createRadialGradient(hx-r*0.2,hy-r*0.2,r*0.8,hx,hy,r+rw);
+  eg.addColorStop(0,'#4a5348');eg.addColorStop(.5,'#1b211b');eg.addColorStop(1,'#050705');
+  ctx.strokeStyle=eg;ctx.stroke();
+  ctx.beginPath();ctx.arc(hx,hy,r+0.6,0,Math.PI*2);
+  ctx.lineWidth=1.4;ctx.strokeStyle='rgba(210,222,198,.38)';ctx.stroke();
+  ctx.beginPath();ctx.arc(hx,hy,r+rw*0.9,0,Math.PI*2);
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.stroke();
+
+  // ---- 梯形底座：从翻转片下方延伸，与枪身机匣相接（固定尺寸，与孔径无关） ----
+  const baseY=pcy+ph*0.38, baseW=minD*0.038, baseH=minD*0.068;
+  ctx.save();
+  const bg=ctx.createLinearGradient(hx-baseW,0,hx+baseW,0);
+  bg.addColorStop(0,'#0a0d0a');bg.addColorStop(.35,'#2a3129');
+  bg.addColorStop(.6,'#1a2019');bg.addColorStop(1,'#070907');
+  ctx.fillStyle=bg;
+  ctx.beginPath();
+  ctx.moveTo(hx-baseW*0.72,baseY);ctx.lineTo(hx+baseW*0.72,baseY);
+  ctx.lineTo(hx+baseW,baseY+baseH);ctx.lineTo(hx-baseW,baseY+baseH);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(180,195,170,.14)';ctx.fillRect(hx-baseW*0.6,baseY,baseW*0.18,baseH);
+  ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(hx+baseW*0.45,baseY,baseW*0.16,baseH);
+  // 固定孔（底座中央，参考图可见）
+  ctx.fillStyle='#040604';ctx.beginPath();
+  ctx.arc(hx, baseY+baseH*0.42, Math.max(3,minD*0.005),0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(170,185,160,.22)';ctx.lineWidth=1;ctx.stroke();
+  ctx.restore();
+
+  // ---- 侧面滚花调节旋钮（固定尺寸/位置，与孔径无关） ----
+  const kx=hx+pw*0.50, ky=hy+pw*0.05, kr=Math.max(6,pw*0.045);
+  const kg=ctx.createRadialGradient(kx-kr*0.3,ky-kr*0.3,0,kx,ky,kr);
+  kg.addColorStop(0,'#4e564b');kg.addColorStop(.6,'#20261f');kg.addColorStop(1,'#080b08');
+  ctx.fillStyle=kg;ctx.beginPath();ctx.arc(kx,ky,kr,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.75)';ctx.lineWidth=1;
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2;
+    ctx.beginPath();ctx.moveTo(kx+Math.cos(a)*kr*0.55,ky+Math.sin(a)*kr*0.55);
+    ctx.lineTo(kx+Math.cos(a)*kr*0.95,ky+Math.sin(a)*kr*0.95);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(220,230,210,.3)';ctx.beginPath();ctx.arc(kx,ky,kr*0.2,0,Math.PI*2);ctx.fill();
+
+  // ---- 翻转片小孔左右两侧氚光点（贴在孔缘金属板内，辅助快速定位） ----
+  // 位置须落在板半宽 pw/2 以内且孔半径 r 以外，否则会漂浮到暗背景上
+  const td=Math.max(2,pw*0.007);
+  const glowOff=r+(pw*0.5-r)*0.42;       // 孔缘与板缘之间的中点偏内（贴着孔缘）
+  ctx.save();ctx.shadowColor='rgba(185,255,85,.85)';ctx.shadowBlur=8;ctx.fillStyle='#b8e248';
+  ctx.beginPath();ctx.arc(hx-glowOff,hy,td,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(hx+glowOff,hy,td,0,Math.PI*2);ctx.fill();ctx.restore();
+
+  // ---- 觇孔档位拨轮：与照门同一刚体变换，随觇孔平移(gz)/缩放(sRear)，绝不单独漂浮 ----
+  //     外观融入护圈金属：无外框的深绿灰凹槽 + 氚光绿数字/箭头，与觇孔两侧氚光点同色系。
+  //     可向右拨(增档)/向左拨(减档)切换 1-5 档，与菜单滑块双向同步。
+  const {gx,gy,wheelW,wheelH}=gearWheelGeom(hx,hy,pw,r);  // 贴觇孔下缘内侧；与命中区共用几何
+  const hw=wheelW/2, hh=wheelH/2;
+  ctx.save();
+  // 凹槽底：与翻转片同色系的深绿灰渐变，不描边 → 无外框、与护圈金属融为一体
+  const wg=ctx.createLinearGradient(gx-hw,gy-hh,gx+hw,gy+hh);
+  wg.addColorStop(0,'rgba(92,102,90,.55)');wg.addColorStop(.5,'rgba(29,36,29,.72)');wg.addColorStop(1,'rgba(11,14,11,.80)');
+  ctx.fillStyle=wg;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(gx-hw,gy-hh,wheelW,wheelH,hh*0.5);
+  else ctx.rect(gx-hw,gy-hh,wheelW,wheelH);
+  ctx.fill();
+  // 数字：氚光绿（与孔缘两侧氚光点同色），无琥珀底窗
+  ctx.fillStyle='rgba(184,226,72,.88)';
+  ctx.font=`700 ${Math.max(9,pw*0.15)}px ui-monospace,monospace`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(String(S.apertureGear), gx, gy+1);
+  // 左 / 右拨动箭头（提示可左右拨动调节）
+  const aw=Math.max(3,hh*0.40), ah=aw*0.72;
+  const lx=gx-hw*0.60, rx=gx+hw*0.60;
+  ctx.beginPath();ctx.moveTo(lx-aw,gy);ctx.lineTo(lx+aw,gy-ah*0.5);ctx.lineTo(lx+aw,gy+ah*0.5);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(rx+aw,gy);ctx.lineTo(rx-aw,gy-ah*0.5);ctx.lineTo(rx-aw,gy+ah*0.5);ctx.closePath();ctx.fill();
+  // 上 / 下滚花短纹（横向滚轮质感）
+  ctx.strokeStyle='rgba(150,165,150,.28)';ctx.lineWidth=1;
+  for(let i=-1;i<=1;i++){
+    const xx=gx+i*hw*0.55;
+    ctx.beginPath();ctx.moveTo(xx,gy-hh*0.9);ctx.lineTo(xx,gy-hh*0.62);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(xx,gy+hh*0.62);ctx.lineTo(xx,gy+hh*0.9);ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ==================== 影视后期：胶片颗粒 + 暗角（缓存为位图，每帧一次贴图） ==================== */
+function drawFilmGrade(minD){
+  if(gradeDirty){
+    const mainCtx=ctx; ctx=gradeCtx;
+    ctx.clearRect(0,0,W,H);
+    // 暗角（径向压暗四角）：强度随背景光线减弱，强光档几乎不留暗角
+    const va=lerp(0.34,0.08,Math.pow(S.light/100,2));
+    const vig=ctx.createRadialGradient(cx,cy,minD*0.32,cx,cy,Math.max(W,H)*0.74);
+    vig.addColorStop(0,'rgba(0,0,0,0)');
+    vig.addColorStop(.65,'rgba(0,0,0,0)');
+    vig.addColorStop(1,`rgba(0,0,0,${va.toFixed(3)})`);
+    ctx.fillStyle=vig;ctx.fillRect(0,0,W,H);
+    // 胶片颗粒（低强度，保留细节可读性）
+    if(grainPattern){
+      ctx.save();ctx.globalAlpha=.55;ctx.fillStyle=grainPattern;ctx.fillRect(0,0,W,H);ctx.restore();
+    }
+    ctx=mainCtx; gradeDirty=false;
+  }
+  ctx.drawImage(gradeCv,0,0,W,H);
+}
+
+/* ==================== 读数与检定 ==================== */
+function updateReadouts(){
+  document.getElementById('ro-fx').textContent=fmt(S.front.x);
+  document.getElementById('ro-fy').textContent=fmt(-S.front.y);
+  document.getElementById('ro-rx').textContent=fmt(S.rear.x);
+  document.getElementById('ro-ry').textContent=fmt(-S.rear.y);
+  const eyeMM=Math.round(eyeDistMM());
+  document.getElementById('ro-eye').textContent=`${eyeMM} mm · ${S.eye<34?'近':S.eye<68?'适中':'远'}`;
+  document.getElementById('ro-gear').textContent=`${S.apertureGear} 档 · ${gearMeters()} m`;
+  document.getElementById('ro-light').textContent=S.light<30?'昏暗':S.light<70?'适中':'明亮';
+  document.getElementById('ro-focus').textContent=S.focus<20?'准星':S.focus<80?'过渡':'靶牌';
+  document.getElementById('ro-breath').textContent=S.breath?`开启 · ${S.breathAmp}%`:`关闭 · ${S.breathAmp}%`;
+
+  const A=frontPos(),Rr=rearPos();
+  // 重合度：刚体下 drop 在准星/觇孔间相消，仅反映枪头/枪尾的相对平正误差（与眼睛视角无关）
+  const perceive={x:A.x-Rr.x, y:A.y-Rr.y};
+  const align=clamp(100-Math.hypot(perceive.x,perceive.y)*1.15,0,100);
+  const aEl=document.getElementById('st-align');
+  aEl.textContent=Math.round(align)+'%';
+  aEl.className='v '+(align>85?'good':align<45?'bad':'');
+  // 靶心偏差：整枪瞄准线相对靶心（不含眼睛视角；drop 是归零固有下移，不计偏差）
+  const tDist=Math.hypot(A.x,A.y);
+  const tEl=document.getElementById('st-target');
+  tEl.textContent=tDist<3?'正中靶心':Math.round(tDist)+' mm';
+  tEl.className='v '+(tDist<5?'good':tDist>40?'bad':'');
+}
+// 右上角检定面板：单击折叠 / 展开（不影响读数更新）
+document.getElementById('check-hud').addEventListener('click',()=>{
+  const box=document.getElementById('check-hud');
+  const folded=box.classList.toggle('folded');
+  document.getElementById('ch-fold').textContent=folded?'▸':'▾';
+});
+
+/* ==================== 控件绑定（刚体联动） ==================== */
+function nudge(key,dir){
+  const step=S.step;
+  let dx=0,dy=0;
+  if(dir==='l')dx=-step;if(dir==='r')dx=step;
+  if(dir==='u')dy=-step;if(dir==='d')dy=step;
+  S[key].x=clamp(S[key].x+dx,-MAX_OFFSET,MAX_OFFSET);
+  S[key].y=clamp(S[key].y+dy,-MAX_OFFSET,MAX_OFFSET);
+  // 枪体联动在 frontPos()/rearPos() 中按刚体统一计算；gaze/eye 只移动相机，不改枪靶坐标与弹道
+  schedule();
+}
+document.querySelectorAll('.dpad').forEach(pad=>{
+  const key=pad.dataset.ctrl;
+  pad.querySelectorAll('button[data-dir]').forEach(btn=>{
+    let timer=null,delay=null;
+    const doStep=()=>nudge(key,btn.dataset.dir);
+    const start=(e)=>{
+      e.preventDefault();btn.classList.add('on');doStep();
+      delay=setTimeout(()=>{timer=setInterval(doStep,55);},320);
+    };
+    const stop=()=>{btn.classList.remove('on');clearTimeout(delay);clearInterval(timer);timer=null;};
+    btn.addEventListener('pointerdown',start);
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,stop));
+  });
+});
+/* ==================== 画面 360° 手柄（枪头 / 枪尾） ==================== */
+const MAX_TRAVEL=27;                 // 旋钮最大位移(px)
+const JOY_RANGE=45;                  // 手柄满偏数值（已减小，精细操控）：枪头/枪尾一致
+function setJoyKnob(key,x,y){
+  const knob=document.querySelector('#joy-'+key+' .joy-knob');
+  if(!knob)return;
+  const len=Math.hypot(x,y)||1, k=len>MAX_TRAVEL? MAX_TRAVEL/len:1;
+  knob.style.transform=`translate(calc(-50% + ${(x*k).toFixed(1)}px), calc(-50% + ${(y*k).toFixed(1)}px))`;
+}
+function syncJoy(key){ setJoyKnob(key, S[key].x/JOY_RANGE*MAX_TRAVEL, S[key].y/JOY_RANGE*MAX_TRAVEL); }
+function bindJoystick(key){
+  const el=document.getElementById('joy-'+key);
+  if(!el)return;
+  const base=el.querySelector('.joy-base');
+  let active=false;
+  const apply=(e)=>{
+    const r=base.getBoundingClientRect();
+    const dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    setJoyKnob(key,dx,dy);
+    S[key].x=clamp(dx/MAX_TRAVEL*JOY_RANGE,-MAX_OFFSET,MAX_OFFSET);
+    S[key].y=clamp(dy/MAX_TRAVEL*JOY_RANGE,-MAX_OFFSET,MAX_OFFSET);
+    schedule();
+  };
+  base.addEventListener('pointerdown',e=>{
+    e.preventDefault();active=true;base.classList.add('drag');
+    try{base.setPointerCapture(e.pointerId);}catch(_){}
+    apply(e);
+  });
+  base.addEventListener('pointermove',e=>{if(active)apply(e);});
+  const end=()=>{active=false;base.classList.remove('drag');};
+  base.addEventListener('pointerup',end);
+  base.addEventListener('pointercancel',end);
+  base.addEventListener('dblclick',e=>{e.preventDefault();S[key].x=0;S[key].y=0;syncJoy(key);schedule();});
+  syncJoy(key);
+}
+bindJoystick('rear');
+bindJoystick('front');
+
+document.querySelectorAll('[data-reset]').forEach(b=>{
+  b.addEventListener('click',()=>{const k=b.dataset.reset;S[k].x=0;S[k].y=0;
+    if(k==='rear'||k==='front')syncJoy(k);schedule();});
+});
+
+/* ==================== 手机端触摸：双指开合=眼距；单指横拨觇孔滚轮=档位 ====================
+   双指张开(距离变大) = 眼睛贴近觇孔(S.eye 减小)；捏合(距离变小) = 眼睛远离。
+   单指在档位滚轮上左右滑动 = 右拨增档 / 左拨减档。 */
+let pinchBase=null;
+const touchDist=(t)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+// 渲染坐标系为 CSS 像素（resize 里已 ctx.setTransform(DPR,...)），触摸/鼠标坐标直接用 CSS 像素即可。
+// 切勿再乘 DPR：否则手机上命中区坐标会被放大 2~3 倍，永远点不中滚轮。
+const touchXY=(t)=>{const r=cv.getBoundingClientRect();
+  return {x:t.clientX-r.left, y:t.clientY-r.top};};
+cv.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+    e.preventDefault();pinchBase={d:touchDist(e.touches),eye:S.eye};gearDragX=null;  // 双指优先，取消单指拨轮
+  }else if(e.touches.length===1&&!pinchBase){
+    const p=touchXY(e.touches[0]);
+    if(inGearWheel(p.x,p.y)){
+      e.preventDefault();                          // 命中滚轮即接管手势，避免被浏览器识别为滚动/缩放而中断
+      gearDragX=e.touches[0].clientX; gearDragMoved=false;
+      gearTap.lastSide = p.x>=gearTap.x ? 1 : -1;   // 记录点按在滚轮左/右半，供轻点切换
+    }
+  }
+},{passive:false});
+cv.addEventListener('touchmove',e=>{
+  if(e.touches.length===2&&pinchBase){
+    e.preventDefault();
+    S.eye=clamp(pinchBase.eye-(touchDist(e.touches)-pinchBase.d)*0.30,0,100);
+    const eyeEl=document.getElementById('eye');if(eyeEl)eyeEl.value=String(Math.round(S.eye));
+    sightDirty=true;schedule();
+  }else if(e.touches.length===1&&gearDragX!==null){
+    e.preventDefault();
+    const dx=e.touches[0].clientX-gearDragX;         // 向右为正 → 增档
+    const step=Math.max(14,gearTap.hw*0.55);
+    const delta=Math.trunc(dx/step);
+    if(delta!==0){ setGear(S.apertureGear+delta); gearDragX=e.touches[0].clientX; gearDragMoved=true; }
+  }
+},{passive:false});
+const pinchEnd=(e)=>{
+  if(e.touches.length<2)pinchBase=null;
+  if(e.touches.length===0&&gearDragX!==null&&!gearDragMoved){
+    // 单指轻点滚轮（未拖动）：点右半增档、左半减档
+    setGear(S.apertureGear+(gearTap.lastSide||0));
+  }
+  if(e.touches.length===0)gearDragX=null;
+};
+cv.addEventListener('touchend',pinchEnd);
+cv.addEventListener('touchcancel',pinchEnd);
+document.getElementById('eye').addEventListener('input',e=>{S.eye=+e.target.value;sightDirty=true;schedule();});
+document.getElementById('light').addEventListener('input',e=>{S.light=+e.target.value;rangeDirty=true;gradeDirty=true;schedule();});
+/* 视线焦点：菜单滑块与画面左侧竖直连续滑杆双向同步（0=准星清晰，100=靶牌清晰） */
+const focusSlider=document.getElementById('focus');
+const focusVRange=document.getElementById('focus-v-range');
+function syncFocusUI(){
+  focusSlider.value=String(S.focus);
+  focusVRange.value=String(S.focus);
+}
+focusSlider.addEventListener('input',e=>{S.focus=+e.target.value;syncFocusUI();schedule();});
+focusVRange.addEventListener('input',e=>{S.focus=+e.target.value;syncFocusUI();schedule();});
+syncFocusUI();
+
+/* 拨动画面照门上的【横向】档位滚轮：向右拨增档(1→5)、向左拨减档(5→1)，与菜单滑块双向同步。
+   手机端触摸逻辑见上方 touch 事件（gearDragX/gearDragMoved 共用）；此处处理鼠标拖动与滚轮。
+   命中区每帧随照门刚体变换更新。 */
+function setGear(g){
+  S.apertureGear=clamp(Math.round(g),1,5);
+  document.getElementById('apertureGear').value=String(S.apertureGear);
+  schedule();
+}
+function inGearWheel(px,py){
+  const pad=14;  // 手指触摸容差(CSS像素)：滚轮已缩小，放宽命中区以便手机上点中
+  return Math.abs(px-gearTap.x)<=gearTap.hw*1.4+pad && Math.abs(py-gearTap.y)<=gearTap.hh*2.2+pad;
+}
+let gearDragX=null, gearDragMoved=false;
+// 鼠标拖动：在滚轮区右拨增档、左拨减档
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse')return;             // 触摸由 touch 事件处理，避免重复
+  const rect=cv.getBoundingClientRect();
+  const px=e.clientX-rect.left, py=e.clientY-rect.top;
+  if(inGearWheel(px,py)){ gearDragX=e.clientX; gearDragMoved=false; }
+});
+cv.addEventListener('pointermove',e=>{
+  if(gearDragX===null||e.pointerType!=='mouse')return;
+  const dx=e.clientX-gearDragX;                  // 向右为正 → 增档
+  const step=Math.max(14,gearTap.hw*0.55);
+  const delta=Math.trunc(dx/step);
+  if(delta!==0){ setGear(S.apertureGear+delta); gearDragX=e.clientX; gearDragMoved=true; }
+});
+const endMouseGear=()=>{ if(gearDragX!==null)gearDragX=null; };
+cv.addEventListener('pointerup',endMouseGear);
+cv.addEventListener('pointercancel',endMouseGear);
+// 鼠标滚轮（桌面）：在滚轮区滚动切换档位
+cv.addEventListener('wheel',e=>{
+  const rect=cv.getBoundingClientRect();
+  const px=e.clientX-rect.left, py=e.clientY-rect.top;
+  if(!inGearWheel(px,py))return;
+  e.preventDefault();
+  setGear(S.apertureGear+(e.deltaY<0?1:-1));
+},{passive:false});
+// 鼠标单击滚轮右/左半区（无拖动）
+cv.addEventListener('click',e=>{
+  if(gearDragMoved)return;                      // 拖动产生的 click 忽略
+  const rect=cv.getBoundingClientRect();
+  const px=e.clientX-rect.left, py=e.clientY-rect.top;
+  if(!inGearWheel(px,py))return;
+  setGear(S.apertureGear+(px>=gearTap.x?1:-1));
+});
+document.getElementById('apertureGear').addEventListener('input',e=>{S.apertureGear=+e.target.value;schedule();});
+
+/* 呼吸扰动开关：画面右侧胶囊开关 与 菜单 checkbox 双向同步 */
+const breathFloat=document.getElementById('breath-float');
+const breathCb=document.getElementById('breath');
+function syncBreathUI(){
+  breathFloat.classList.toggle('on',S.breath);
+  breathCb.checked=S.breath;
+}
+breathFloat.addEventListener('click',()=>{S.breath=!S.breath;syncBreathUI();schedule();});
+breathCb.addEventListener('change',e=>{S.breath=e.target.checked;syncBreathUI();schedule();});
+syncBreathUI();
+
+/* 使用说明弹窗 */
+const helpModal=document.getElementById('help-modal');
+document.getElementById('help-open').addEventListener('click',()=>helpModal.classList.add('show'));
+document.getElementById('help-close').addEventListener('click',()=>helpModal.classList.remove('show'));
+helpModal.addEventListener('click',e=>{if(e.target===helpModal)helpModal.classList.remove('show');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')helpModal.classList.remove('show');});
+document.getElementById('breathAmp').addEventListener('input',e=>{S.breathAmp=+e.target.value;schedule();});
+
+/* ==================== 击发：枪管轴线 + 真实弹道 + 绿色区域判定 ====================
+   核心物理：弹着点由【枪管指向】决定，而非准星屏幕位置。
+   - 觇孔中心 = 视线后基准；准星尖 = 视线前基准。
+   - 二者平正（准星在觇孔中心）时，瞄准线 = 视线，归零后命中靶心。
+   - 平正关系变化（准星偏离觇孔中心）时，枪管轴线相对视线偏转，
+     弹着点按此偏转角落靶 —— 即"准星指哪"不等于"弹孔落哪"。      */
+function scoreRing(dist,g){
+  const R6=g.R6;
+  if(dist<R6*0.13)return 10;
+  if(dist<R6*0.40)return 9;
+  if(dist<R6*0.60)return 8;
+  if(dist<R6*0.80)return 7;
+  return 6;
+}
+const flash=document.getElementById('flash');
+function doFire(){
+  if(!gGeom)gGeom=targetGeom();
+  if(!greenPath)greenPath=buildGreenPath(gGeom);
+  const g=gGeom;
+  const metersToPx=1/METERS_PER_PX;
+
+  const A=frontPos(), Rr=rearPos();
+  const br=breathOffset();   // 击发瞬间呼吸晃动（整枪一起动）
+  const drop=aimDrop(g);     // 正确瞄准景况：准星压10环下1/3（归零时弹着仍在靶心）
+
+  // 准星尖、觇孔中心的位置（仅呼吸晃动 + 瞄准景况下移；眼睛视角不改变枪，故不含 gaze）
+  // drop 是竖直低瞄量（准星压10环下沿），只作用于 y；x 绝不能加 drop，否则弹着整体偏右。
+  const fsX=cx+A.x+br.x, fsY=cy+A.y+br.y+drop;
+  const apX=cx+Rr.x+br.x, apY=cy+Rr.y+br.y+drop;
+
+  // 平正误差：准星尖相对觇孔中心的偏移（像素）——"三点一线"被破坏的量。
+  // 刚体同位移下 drop 只在 y 上作用于 fs/ap 并相消；x 二者均无 drop。
+  // 故 offX/offY 只反映枪头/枪尾的相对平正误差（与眼睛视角无关）。
+  const offX=fsX-apX, offY=fsY-apY;
+
+  /* 弹道方向：弹沿【觇孔中心 → 准星尖】连线方向飞行撞靶（用户要求）。
+     眼睛视角只改变"看到的画面"、不改变枪管指向，故弹着与 gaze 完全无关。
+     瞄准线在靶面的落点 = 觇孔指向 + (准星-觇孔)×K。
+     - 觇孔指向取"整枪相对靶心的位置"：枪头枪尾主控、呼吸晃动会平移它 → 影响弹着；
+     - 扣除 drop：准星虽压在10环下方1/3，但归零点仍是靶心，故基准回到 cy。 */
+  const K=2.0;
+  const aimX=apX+offX*K, aimY=(apY-drop)+offY*K;
+  const aimErrX=(aimX-g.ringCX)*RAD_PER_PX;
+  const aimErrY=-(aimY-g.ringCY)*RAD_PER_PX;    // 屏幕 y 向下：抬枪→仰角增大
+
+  const misalign=Math.hypot(offX,offY);
+  const spreadRad=0.00005+misalign*0.0000035+(S.breath?0.00004:0);
+
+  const elev=ZERO_ELEV+aimErrY+gaussian()*spreadRad;
+  const azim=aimErrX+gaussian()*spreadRad;
+  const r=trajectory(elev,azim,RANGE);
+  const ix=g.ringCX+r.x*metersToPx;
+  const iy=g.ringCY-r.y*metersToPx;
+
+  // 纯数学判定：不受 DPR / canvas 变换影响，高分屏下依然准确
+  const inGreen=isInGreen(ix,iy,g);
+  const dist=Math.hypot(ix-g.ringCX,iy-g.ringCY);
+
+  let ring,desc,hitRing;
+  const bigEl=document.getElementById('flash-big');
+  if(!inGreen){
+    ring='脱 靶';bigEl.classList.add('miss');hitRing=0;
+    desc='弹着点落在靶纸白色区域或靶外 · 仅绿色部分计成绩';
+  }else{
+    const sc=scoreRing(dist,g);
+    ring=sc+' 环';bigEl.classList.remove('miss');hitRing=sc;
+    desc=sc===10?'命中靶心 · 优秀':sc>=8?'命中高分区域 · 良好':'命中靶纸 · 需修正瞄准';
+    if(misalign>6)desc+=' · 准星未居觇孔中央，弹着偏离准星所指';
+    if(S.breath)desc+=' · 呼吸晃动影响弹着';
+  }
+  // 归一化坐标（相对靶心/靶宽），使缩放后弹孔位置仍精确；ring=0 表示脱靶
+  impacts.push({x:ix,y:iy,nx:(ix-g.ringCX)/g.bw,ny:(iy-g.ringCY)/g.bw,ring:hitRing});
+  if(impacts.length>12)impacts.shift();
+  document.getElementById('flash-big').textContent=ring;
+  document.getElementById('flash-sm').textContent=desc;
+  flash.classList.add('show');
+  setTimeout(()=>flash.classList.remove('show'),1400);
+  updateThumbs();
+  schedule();
+}
+document.getElementById('fire').addEventListener('click',doFire);
+document.getElementById('fire-float').addEventListener('click',doFire);
+function clearImpacts(){ impacts.length=0; updateThumbs(); schedule(); }
+document.getElementById('clear-holes').addEventListener('click',clearImpacts);
+document.getElementById('clear-float').addEventListener('click',clearImpacts);
+
+const appEl=document.getElementById('app');
+const toggleEl=document.getElementById('toggle');
+function setPanel(open){
+  appEl.classList.toggle('collapsed',!open);
+  toggleEl.textContent=open?'收起面板 ▴':'控制面板 ▾';
+  // 分栏尺寸改变：待布局稳定后重算画布与缩略图
+  requestAnimationFrame(()=>{resize();schedule();updateThumbs();});
+}
+toggleEl.addEventListener('click',()=>setPanel(true));
+document.getElementById('panel-close').addEventListener('click',()=>setPanel(false));
+// 菜单收起仅通过设置面板内的"收起"按钮；点击主画面不再改变菜单状态
+
+// 缩略图点击放大 / 关闭放大视图
+thumbCv.closest('#thumb').addEventListener('click',openBig);
+document.getElementById('modal-close').addEventListener('click',()=>document.getElementById('modal').classList.remove('show'));
+document.getElementById('modal').addEventListener('click',e=>{
+  if(e.target.id==='modal') e.currentTarget.classList.remove('show');
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('modal').classList.remove('show'); });
+
+/* ---------------- 启动 ---------------- */
+initGrain();
+resize();
+schedule();
+updateThumbs();
+
+/* 呼吸扰动动画循环：开启时持续推进相位并直接驱动重绘（避免与 schedule 双重 rAF 竞争） */
+let lastTs=0;
+function breathLoop(ts){
+  if(S.breath){
+    if(lastTs) breathT += Math.min((ts-lastTs)/1000, 0.05);  // 限幅，避免切后台跳变
+    lastTs=ts;
+    needRender=false;
+    render();                       // 直接渲染，不再经 schedule 触发第二个 rAF
+  }else{
+    lastTs=0;
+  }
+  requestAnimationFrame(breathLoop);
+}
+requestAnimationFrame(breathLoop);
+})();
+</script>
+</body>
+</html>
